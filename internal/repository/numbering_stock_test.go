@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -16,14 +17,14 @@ import (
 
 // Отдельная временная схема без public в search_path. Нужна тестовая PostgreSQL
 // с правом CREATE SCHEMA. Рабочие настройки подключения не используются.
-func TestOrganizationNumberingAndStock(t *testing.T) {
+func stockTestDB(t *testing.T) (context.Context, *Repository, func(error), func(string)) {
 	dsn := os.Getenv("SAWMILL_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("задайте SAWMILL_TEST_DATABASE_URL для интеграционного теста")
 	}
 	t.Setenv("SUPER_ADMIN_IDS", "")
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	check := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -36,18 +37,18 @@ func TestOrganizationNumberingAndStock(t *testing.T) {
 	config.ConnConfig.RuntimeParams["search_path"] = schema
 	db, err := pgxpool.NewWithConfig(ctx, config)
 	check(err)
-	defer db.Close()
+	t.Cleanup(db.Close)
 	exec := func(sql string) {
 		t.Helper()
 		_, err := db.Exec(ctx, sql)
 		check(err)
 	}
 	exec("CREATE SCHEMA " + schema)
-	defer func() {
+	t.Cleanup(func() {
 		if _, err := db.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE"); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 	files, err := filepath.Glob("../../migrations/*.up.sql")
 	check(err)
 	for _, path := range files {
@@ -61,7 +62,11 @@ func TestOrganizationNumberingAndStock(t *testing.T) {
 			('chief','Иван Иванов','-'), ('platform','Анна Петрова','-');
 		INSERT INTO organization_members (organization_id,user_id,role)
 			VALUES (1,1,'manager'),(2,1,'worker')`)
-	r := NewRepository(db)
+	return ctx, NewRepository(db), check, exec
+}
+
+func TestOrganizationNumberingAndStock(t *testing.T) {
+	ctx, r, check, exec := stockTestDB(t)
 	for _, org := range []int64{1, 2} {
 		check(r.SeedDemoData(ctx, org, 2))
 	}
@@ -105,8 +110,15 @@ func TestOrganizationNumberingAndStock(t *testing.T) {
 	}
 	all, err := r.GetLogArrivals(ctx, 1, 20, 0)
 	check(err)
-	if len(all) != 10 || all[0].BatchNumber != 10 {
-		t.Fatal("пропуск или дубль после параллельных приходов")
+	// Время начала транзакции не определяет порядок получения блокировки.
+	sort.Slice(all, func(i, j int) bool { return all[i].BatchNumber > all[j].BatchNumber })
+	if len(all) != 10 {
+		t.Fatalf("ожидалось 10 приходов, получено %d", len(all))
+	}
+	for i, arrival := range all {
+		if arrival.BatchNumber != int64(len(all)-i) {
+			t.Fatal("пропуск или дубль после параллельных приходов")
+		}
 	}
 	check(r.DeleteLogArrival(ctx, 1, all[2].ID))
 	next, err := create()

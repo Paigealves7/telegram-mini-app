@@ -216,6 +216,8 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 				r.Post("/contractors", dictHandler.CreateContractor)
 				r.Get("/arrivals", arrivalHandler.GetList)
 				r.Post("/arrivals", arrivalHandler.CreateArrival)
+				r.Get("/board-receipts", boardHandler.ListReceipts)
+				r.Post("/board-receipts", boardHandler.CreateReceipt)
 				r.Get("/firewood/arrivals", firewoodHandler.GetArrivals)
 				r.Post("/firewood/arrivals", firewoodHandler.CreateArrival)
 				r.Get("/sales", salesHandler.GetList)
@@ -241,6 +243,7 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 
 			r.Group(func(r chi.Router) {
 				r.Use(RequireRoles(domain.RoleManager))
+				r.Delete("/board-receipts/{id}", boardHandler.CancelReceipt)
 				r.Get("/invites", organizations.ListInvites)
 				r.Post("/invites", organizations.CreateInvite)
 				r.Delete("/invites/{id}", organizations.RevokeInvite)

@@ -39,7 +39,7 @@ services:
         max-size: "10m" # без ограничения логи Docker со временем забивают диск
         max-file: "3"
 
-  # Обновляет и существующий том с миграциями 1–15.
+  # Миграции 16–17 для новой БД и существующего тома с миграциями 1–15.
   member-migration:
     image: postgres:15-alpine
     depends_on:
@@ -49,8 +49,9 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD не задан в .env}
       PGOPTIONS: "-c lock_timeout=15s"
     volumes:
-      - ./migrations/000016_member_active.up.sql:/migration.sql:ro
-    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/migration.sql"]
+      - ./migrations/000016_member_active.up.sql:/member.sql:ro
+      - ./migrations/000017_board_receipts.up.sql:/receipts.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/member.sql", "-f", "/receipts.sql"]
 
   app:
     build:

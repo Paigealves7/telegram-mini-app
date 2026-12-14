@@ -860,6 +860,21 @@ body.noauth #subscription-banner:not([hidden]){display:none}
 .adjust-change,.adjustment .mut{color:var(--t2)}
 .adjust-change{justify-content:flex-start;gap:4px 8px}
 #adjust-more{width:fit-content;margin:16px auto 0}
+.receipt-actions{display:flex;gap:8px;margin:0 0 16px}
+.receipt-actions .btn{width:auto;min-width:0;min-height:44px;padding:8px 14px;font-size:14px;border-radius:var(--r-fld)}
+.receipt-lines{display:grid;gap:6px;color:var(--t2)}
+.receipt-lines b{color:var(--t1);white-space:nowrap}
+:is([data-view="receipt"],[data-active-form="receipt"]) #sb>p.mut{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
+[data-form-row="receiptboard"] .fgrid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+[data-form-row="receiptboard"] .fld.half .num input{padding:0}
+[data-form-row="receiptboard"] .fld input[readonly]{text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:440px){
+ .receipt-actions .btn{flex:1;padding:8px 4px;font-size:13px}
+ :is([data-view="receipt"],[data-view="receipts"]) #sb .two .btn{min-width:0;padding:8px;font-size:14px}
+ [data-form-row="receiptboard"] .fld.half .num button{width:30px}
+ [data-form-row="receiptboard"] .fld.half :is(input,select){padding-inline:8px}
+}
+@media(max-width:359px){[data-form-row="receiptboard"] .fld.half{grid-column:span 2}}
 </style>
 </head>
 <body class="noauth">
@@ -1164,7 +1179,25 @@ async function loadConfig({open, forceChoice = false, background = false} = {}) 
     if (version === configVersion) loadingConfig = false;
   }
 }
-async function loadStock() { const [b, l, f] = await Promise.all([safe('/boards'), safe('/logs'), safe('/firewood/stock')]); if (b) D.boards = b; if (l) D.logs = l; if (f) D.fw = f; return !!b && !!l && !!f; }
+async function loadBoards() {
+  const epoch = orgEpoch, limit = 1000, boards = new Map();
+  for (let offset = 0; ; offset += limit) {
+    const page = await safe(`/boards?limit=${limit}&offset=${offset}`);
+    if (epoch !== orgEpoch) throw staleRequest;
+    if (!page) return null;
+    for (const board of page) boards.set(board.id, board);
+    if (page.length < limit) return [...boards.values()];
+  }
+}
+async function loadStock() {
+  const epoch = orgEpoch;
+  const [b, l, f] = await Promise.all([loadBoards(), safe('/logs'), safe('/firewood/stock')]);
+  if (epoch !== orgEpoch) throw staleRequest;
+  if (b) D.boards = b;
+  if (l) D.logs = l;
+  if (f) D.fw = f;
+  return !!b && !!l && !!f;
+}
 async function ensureCon() { if (Object.keys(D.con).length) return true; const list = await safe('/contractors'); if (!list) return false; D.cl = list; list.forEach(c => D.con[c.id] = c.name); return true; }
 
 function countUp(root = $('#view')) {
@@ -1216,7 +1249,7 @@ function settle(v) {
 }
 /* ---------- навигация ---------- */
 const TABS = ['home', 'stock', 'orders', 'journal', 'stats'];
-const TT = {stock: 'Склад', orders: 'Заказы', journal: 'Журнал', stats: 'Отчёты', profile: 'Профиль', staff: 'Сотрудники', cons: 'Контрагенты', adjlog: 'Корректировки склада'};
+const TT = {stock: 'Склад', orders: 'Заказы', journal: 'Журнал', stats: 'Отчёты', profile: 'Профиль', staff: 'Сотрудники', cons: 'Контрагенты', adjlog: 'Корректировки склада', receipts: 'Приходы досок'};
 const canOrd = () => S.role === 'manager' || S.role === 'master';
 const jSegs = () => [canOrd() && ['arrivals', 'Приходы'], S.role !== 'master' && ['production', 'Распилы'], canOrd() && ['sales', 'Продажи']].filter(Boolean);
 
@@ -1257,10 +1290,10 @@ function show(v, p) {
   if(ASK) settle(false);
   closeSheet();
   if (S.cur === 'journal' && v !== 'journal') cancelJournal();
-  if (S.cur === 'adjlog') adjustmentRequest?.abort();
+  if (S.cur === 'adjlog' || S.cur === 'receipts') adjustmentRequest?.abort();
   S.cur = v;
   document.body.dataset.view = v;
-  const f = FORMS[v], sub = !!f || v === 'stats' || v === 'profile' || v === 'staff' || v === 'cons' || v === 'adjlog';
+  const f = FORMS[v], sub = !!f || v === 'stats' || v === 'profile' || v === 'staff' || v === 'cons' || v === 'adjlog' || v === 'receipts';
   document.body.classList.toggle('form', !!f);
   document.body.classList.toggle('sub', sub);
   if (v === 'home') $('#title').innerHTML = `<span class="home-section-title">Главная</span>${orgIdentity(true)}`;
@@ -1270,7 +1303,7 @@ function show(v, p) {
   $$('.tab').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   try { sub ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {}
   scrollTo(0, 0); $('#workspace').scrollTop=0; $('#view').scrollTop=0;
-  if (f) run(vForm(v, p)); else run(({home: vHome, stock: vStock, orders: vOrders, journal: vJournal, stats: vStats, profile: vProfile, staff: vStaff, cons: vCons, adjlog: vAdjLog}[v] || (() => {}))());
+  if (f) run(vForm(v, p)); else run(({home: vHome, stock: vStock, orders: vOrders, journal: vJournal, stats: vStats, profile: vProfile, staff: vStaff, cons: vCons, adjlog: vAdjLog, receipts: vAdjLog}[v] || (() => {}))());
 }
 tg?.BackButton.onClick(back);
 $('#hb').innerHTML = ic('back');
@@ -1574,7 +1607,10 @@ async function vStock(fetchNew = true) {
   v.innerHTML = `<div class="filterbar stock-filter"><div class="srch">${ic('search')}<input id="q" placeholder="${fwOn ? 'Поиск по остаткам дров' : 'Поиск: порода, размер, №'}" aria-label="Поиск" value="${esc(S.wq)}"></div>
     <div class="seg">${[['boards', 'Пиломатериалы'], ['logs', 'Сырьё'], ['firewood', 'Дрова']].map(([k, l]) => `<button class="${S.wt === k ? 'on' : ''}" data-a="wt" data-v="${k}">${l}</button>`).join('')}</div>
     ${sps.length > 1 ? `<div class="chips"><button class="chip ${S.wsp ? '' : 'on'}" data-a="sp" data-v="">Все</button>${sps.map(x => `<button class="chip ${S.wsp === x ? 'on' : ''}" data-a="sp" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
-    </div><div id="ssum"></div><div id="sl"></div>`;
+    </div>${S.wt === 'boards' && canOrd() ? `<div class="receipt-actions">
+      <button class="btn rip" data-a="mk" data-v="receipt">Внести доски</button>
+      <button class="btn ghost" data-a="receipts">История внесений</button>
+    </div>` : ''}<div id="ssum"></div><div id="sl"></div>`;
   stockList();
 }
 const KEYS = new WeakMap();
@@ -1822,6 +1858,33 @@ function adjustmentCard(a) {
       <time datetime="${esc(a.created_at)}">${esc(adjDate.format(new Date(a.created_at)))}</time></div>
   </article>`;
 }
+function receiptCard(r) {
+  const items = r.boards;
+  return `<article class="adjustment">
+    <strong>Готовые доски · ${esc(r.date.split('-').reverse().join('.'))}</strong>
+    <div class="adjust-delta"><span>${r.cancelled_at ? 'Отменено' : 'Внесено'}</span>
+      <b>${fmt(sum(items,'count'),0)} шт</b><b>${fmt(sum(items,'volume_m3'),3)} м³</b></div>
+    <div class="receipt-lines">${items.map(b => `<div>№${esc(b.position_number)} · ${esc(b.species)}${b.grade ? ', сорт ' + esc(b.grade) : ''} · ${esc(b.height_mm)}×${esc(b.width_mm)}×${esc(b.length_mm)} мм · <b>${fmt(b.count,0)} шт</b> · <b>${fmt(b.volume_m3,3)} м³</b></div>`).join('')}</div>
+    ${r.comment ? `<div>${esc(r.comment)}</div>` : ''}
+    <div class="adjust-meta"><b>${esc(r.author || 'Сотрудник №' + r.user_id)}</b><time>${adjDate.format(new Date(r.created_at))}</time></div>
+    ${r.cancelled_at ? `<div class="mut">Отменено ${adjDate.format(new Date(r.cancelled_at))}</div>` :
+      S.role === 'manager' ? `<button class="btn ghost admin-delete" data-a="cancelreceipt" data-v="${esc(r.id)}">Отменить внесение</button>` : ''}
+  </article>`;
+}
+async function cancelReceipt(id, button) {
+  const epoch = orgEpoch;
+  if (S.role !== 'manager' || button.disabled) return;
+  if (!await ask('box', 'Отменить внесение?', 'Со склада будут сняты все позиции этого поступления. Запись об отмене останется в истории.', 'Снять со склада')) return;
+  if (epoch !== orgEpoch || !button.isConnected) return;
+  button.disabled = true;
+  try {
+    await api('/board-receipts/' + id, {method: 'DELETE'});
+    if (epoch !== orgEpoch) return;
+    toast('Внесение отменено');
+    if (button.isConnected) show('receipts');
+    else if (S.cur === 'stock') await vStock();
+  } finally { button.disabled = false; }
+}
 let adjustmentRequest;
 function vAdjLog() {
   $('#view').innerHTML = `<div id="adjustments">${sk(4)}</div>
@@ -1831,18 +1894,19 @@ function vAdjLog() {
 async function loadAdjustments() {
   const box = $('#adjustments'), more = $('#adjust-more');
   if (!box || more.disabled) return;
+  const receipts = S.cur === 'receipts', path = receipts ? '/board-receipts' : '/stock/adjustments';
   const offset = box.querySelectorAll('.adjustment').length, limit = 50;
   const controller = adjustmentRequest = new AbortController();
   more.disabled = true;
   try {
-    const page = await api(`/stock/adjustments?limit=${limit + 1}&offset=${offset}`, {signal: controller.signal});
+    const page = await api(`${path}?limit=${limit + 1}&offset=${offset}`, {signal: controller.signal});
     if (!box.isConnected || controller.signal.aborted) return;
-    if (!offset) box.innerHTML = page.length ? '' : none('Корректировок пока не было', 'Списания и излишки появятся здесь');
-    box.insertAdjacentHTML('beforeend', page.slice(0,limit).map(adjustmentCard).join(''));
+    if (!offset) box.innerHTML = page.length ? '' : receipts ? none('Внесений пока нет', 'Здесь появятся поступления готовых досок без распиловки') : none('Корректировок пока не было', 'Списания и излишки появятся здесь');
+    box.insertAdjacentHTML('beforeend', page.slice(0,limit).map(receipts ? receiptCard : adjustmentCard).join(''));
     more.hidden = page.length <= limit;
   } catch (e) {
     if (e === staleRequest || !box.isConnected) return;
-    if (!offset) box.innerHTML = fail('Не удалось загрузить журнал', 'adjlog');
+    if (!offset) box.innerHTML = fail('Не удалось загрузить журнал', S.cur);
     else reportError(e);
   } finally { more.disabled = false; }
 }
@@ -2216,6 +2280,10 @@ const FORM_ROWS = {
     {k: 'vol', l: 'Объём, м³', t: 'num', v: 0, s: .1, half: 1}
   ]}
 };
+FORM_ROWS.receiptboard = {title: 'Готовая доска', fields: [
+  {k: 'species', l: 'Порода', t: 'txt', c: SP, v: 'Сосна', m: 1},
+  ...FORM_ROWS.sawnboard.fields.map(f => f.k === 'vol' ? {...f, readonly: true} : f)
+]};
 const ARRIVAL_ROWS = {log: '+ Ещё диаметр/порода в машине'};
 const ORDER_ROWS = {board: '+ Добавить ещё доску', firewood: '+ Добавить дрова'};
 const SAWING_ROWS = {sawnboard: '+ Ещё размер доски'};
@@ -2316,6 +2384,29 @@ const FORMS = {
     mem: ['supplier', 'carrier', 'truck'],
     body: v => ({supplier_id: +v.supplier, carrier_id: +v.carrier, truck_number: v.truck, arrival_date: ymd(new Date()), volume_m3: v.vol})
   },
+  receipt: {
+    t: 'Внести доски', e: 'box', ok: 'Внести на склад', path: '/board-receipts', done: 'Доски внесены на склад',
+    after: 'stock', need: [], mem: [], rows: {receiptboard: '+ Ещё размер или порода'},
+    f: [{k:'date', l:'Дата поступления', t:'date'},
+      {k:'comment', l:'Комментарий (необязательно)', t:'txt', ph:'Остатки с прошлых партий'}],
+    pv: v => `<div class="pvr"><span>${fmt(sum(v.rows,'cnt'),0)} шт</span><b>${fmt(sum(v.rows,'vol'),3)} м³</b></div>
+      <p class="hint">Без списания брёвен и изменения выхода при распиловке</p>`,
+    req: v => {
+      if (!v.date || v.date < '2000-01-01' || v.date > '2100-12-31') return 'Укажите дату с 2000 по 2100 год';
+      if ([...v.comment].length > 500) return 'Сократите комментарий до 500 символов';
+      if (!v.rows.length) return 'Добавьте доски';
+      for (const [i,r] of v.rows.entries()) {
+        if (!r.species || [...r.species].length > 64) return `Укажите породу до 64 символов в строке ${i+1}`;
+        if (![r.th,r.wd,r.len,r.cnt].every(positiveInt)) return `Укажите целые положительные размеры и количество в строке ${i+1}`;
+        if (!(r.vol >= .001 && r.vol < 1e9)) return `Проверьте объём досок в строке ${i+1}`;
+      }
+    },
+    sum: v => `${v.date.split('-').reverse().join('.')} · ${fmt(sum(v.rows,'cnt'),0)} шт · ${fmt(sum(v.rows,'vol'),3)} м³\n` +
+      v.rows.map(r => `${r.species}, сорт ${r.grade} · ${r.th}×${r.wd}×${r.len} мм · ${r.cnt} шт`).join('\n'),
+    body: v => ({date: v.date, comment: v.comment, boards: v.rows.map(r => ({
+      species: r.species, grade: r.grade, height_mm: r.th, width_mm: r.wd, length_mm: r.len, count: r.cnt
+    }))})
+  },
   sawing: {
     t: 'Распиловка', e: 'sawing', ok: 'Сохранить распиловку', path: '/sawing', done: 'Распиловка сохранена', after: 'home', need: ['logs'], rows: SAWING_ROWS,
     f: [{k: 'log', l: 'Сырьё (партия прихода)', t: 'sel', src: 'logs'}, {k: 'lvol', l: 'Объём сырья в распил, м³', t: 'num', v: 0, s: .1},
@@ -2389,9 +2480,12 @@ const fe = (k, scope = document) => $(`input[data-k="${k}"],select[data-k="${k}"
 const fval = (f, x) => (f.m && MEM[f.k] != null) ? MEM[f.k] : (x ?? f.v ?? '');
 function fld(f, id = '') {
   let c;
+  if (FK === 'receipt' && !id) id = 'receipt-' + f.k;
   if (Object.hasOwn(CONTRACTOR_TYPES, f.src) && !id) id = 'form-' + f.k;
   const attr = id ? ` id="${id}"` : '';
-  if (f.t === 'sel') c = `<div class="sel"><select${attr} data-k="${f.k}">${(f.o || []).map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
+  if (f.t === 'date') c = `<input${attr} type="date" data-k="${f.k}" min="2000-01-01" max="2100-12-31" value="${ymd(new Date())}">`;
+  else if (f.readonly) c = `<input${attr} data-k="${f.k}" readonly>`;
+  else if (f.t === 'sel') c = `<div class="sel"><select${attr} data-k="${f.k}">${(f.o || []).map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
   else if (f.t === 'num') c = `<div class="num"><button type="button" class="rip" data-a="st" data-k="${f.k}" data-v="-1" aria-label="Меньше">${ic('minus')}</button><input${attr} data-k="${f.k}" inputmode="decimal" value="${esc(fval(f))}"><button type="button" class="rip" data-a="st" data-k="${f.k}" data-v="1" aria-label="Больше">${ic('plus')}</button></div>`;
   else if (f.t === 'acc') c = `<input data-k="${f.k}" value="${esc(fval(f))}" placeholder="${esc(f.ph || '')}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">`;
   else if (f.t === 'txt') c = `<input${attr} data-k="${f.k}" value="${esc(fval(f))}" placeholder="${esc(f.ph || '')}" autocomplete="off">`;
@@ -2492,7 +2586,8 @@ function updateLogRow(row, field) {
 }
 function updateSawnBoard(row) {
   const {th, wd, len, cnt} = readFields(FORM_ROWS.sawnboard.fields, row, true);
-  fe('vol', row).value = ([th, wd, len, cnt].every(positiveInt) ? th * wd * len * cnt / 1e9 : 0).toFixed(3);
+  const mm3 = [th, wd, len, cnt].every(positiveInt) ? th * wd * len * cnt : 0;
+  fe('vol', row).value = (row.dataset.formRow === 'receiptboard' ? Math.round(mm3 / 1e6) / 1000 : mm3 / 1e9).toFixed(3);
 }
 function addFormRow(type, boardId) {
   const list = $('#form-rows'), {title, fields} = FORM_ROWS[type];
@@ -2522,13 +2617,16 @@ function addFormRow(type, boardId) {
     }
     updateLogRow(row);
   }
-  if (type === 'sawnboard') updateSawnBoard(row);
+  if (type === 'receiptboard' && row.previousElementSibling) {
+    for (const k of ['species','len','grade']) fe(k,row).value = fe(k,row.previousElementSibling).value;
+  }
+  if (type === 'sawnboard' || type === 'receiptboard') updateSawnBoard(row);
   return row;
 }
 function rowFormChanged(el, row = el.closest('[data-form-row]')) {
   const type = row?.dataset.formRow, key = el.dataset.k;
   if (type === 'log') updateLogRow(row, key);
-  if (type === 'sawnboard' && ['size', 'th', 'wd', 'len', 'cnt'].includes(key)) updateSawnBoard(row);
+  if ((type === 'sawnboard' || type === 'receiptboard') && ['size', 'th', 'wd', 'len', 'cnt'].includes(key)) updateSawnBoard(row);
   calcForm(!row && el.dataset.k === FORMS[FK].auto);
 }
 function calcForm(fromAuto) {
@@ -2603,17 +2701,19 @@ function syncLog() {
 async function submitForm() {
   // Проверяем исходные значения до trim и преобразования чисел, в том числе при автозаполнении.
   if (!$$('input[data-k], #quickcon-name', $('#formbody') || $('#view')).filter(pdfField).every(checkPDFField)) return;
-  const kind = FK, F = FORMS[kind], v = vals(), e = F.req(v);
+  const epoch = orgEpoch, kind = FK, F = FORMS[kind], v = vals(), e = F.req(v);
   if (e) { notify('error'); toast(e, 'err'); return; }
   const sawingBody = kind === 'sawing' ? F.body(v) : null;
-  if (!await ask(F.e, F.t, F.sum(v), 'Сохранить')) return;
+  if (!await ask(F.e, F.t, F.sum(v), 'Сохранить') || epoch !== orgEpoch) return;
   const b = $('#ok'); b.disabled = true; b.classList.add('busy');
   try {
     await api(F.path, {method: 'POST', body: JSON.stringify(sawingBody ?? F.body(v))});
+    if (epoch !== orgEpoch) return;
     F.mem.forEach(k => mem(k, v[k]));
     const firstBoard = kind === 'order' && v.rows.find(r => r.type === 'board');
     if (firstBoard) mem('price', firstBoard.price);
-    if (kind === 'arrival') mem('species', v.rows[0].species);
+    if (kind === 'arrival' || kind === 'receipt') mem('species', v.rows[0].species);
+    if (kind === 'receipt') Object.assign(S, {wt:'boards', wq:'', wsp:''});
     notify('success'); toast(F.done); F.after === 'back' ? back() : go(F.after);
   } catch (er) { if (er === staleRequest) return; notify('error'); toast(er.message, 'err'); }
   b.disabled = false; b.classList.remove('busy');
@@ -2650,6 +2750,8 @@ const FW_STOCK_EDITOR = [
   ['raw_m3','Сырьё, м³','decimal'], ['split_m3','Колотые, м³','decimal'], ['round_m3','Чурбаки, м³','decimal']
 ];
 const ACT = {
+  receipts: () => go('receipts'),
+  cancelreceipt: cancelReceipt,
   adjmore: loadAdjustments,
  fwhistory:v=>fwHistory(+v||0),
  fwdelete:async (v,el)=>{if(!await ask('sawing',`Удалить переработку №${el.dataset.number}?`,'Сырьё вернётся на склад, готовый объём будет снят.','Удалить'))return;try{await api('/firewood/processing/'+v,{method:'DELETE'});closeSheet();await loadStock();stockList();toast('Операция удалена');}catch(e){ if (e === staleRequest) return;toast(e.message,'err')}},

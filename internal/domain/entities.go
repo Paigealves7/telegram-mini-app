@@ -170,6 +170,19 @@ type Board struct {
 	PricePerM3     *float64 `json:"price_per_m3,omitempty" validate:"omitempty,gt=0"`
 }
 
+// BoardReceipt хранит исходный состав поступления независимо от текущих остатков.
+type BoardReceipt struct {
+	ID             int64      `json:"id"`
+	OrganizationID int64      `json:"organization_id"`
+	UserID         int64      `json:"user_id"`
+	Author         string     `json:"author"`
+	Date           string     `json:"date"`
+	Comment        string     `json:"comment"`
+	CreatedAt      time.Time  `json:"created_at"`
+	CancelledAt    *time.Time `json:"cancelled_at,omitempty"`
+	Boards         []Board    `json:"boards"`
+}
+
 type SawingOperation struct {
 	BatchNumber int64      `json:"batch_number"`
 	ID          int64      `json:"id"`

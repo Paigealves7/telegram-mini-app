@@ -344,11 +344,18 @@ func createSawingOperationTx(ctx context.Context, tx pgx.Tx, orgID int64, op *do
 		}
 	}
 
-	boardQuery := `INSERT INTO boards (organization_id, height_mm, width_mm, length_mm, species, grade, count, volume_m3, price_per_m3, sawing_id, position_number)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT COALESCE(MAX(position_number), 0) + 1 FROM boards WHERE organization_id = $1))
+	return insertBoardsTx(ctx, tx, orgID, producedBoards, &op.ID, nil)
+}
+
+// Оба источника используют единую нумерацию под блокировкой организации.
+func insertBoardsTx(ctx context.Context, tx pgx.Tx, orgID int64, boards []domain.Board, sawingID, receiptID *int64) error {
+	const boardQuery = `INSERT INTO boards (organization_id, height_mm, width_mm, length_mm, species, grade, count, volume_m3, price_per_m3, sawing_id, receipt_id, position_number)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, (SELECT COALESCE(MAX(position_number), 0) + 1 FROM boards WHERE organization_id = $1))
 		RETURNING id, position_number`
-	for i := range producedBoards {
-		err := tx.QueryRow(ctx, boardQuery, orgID, producedBoards[i].HeightMM, producedBoards[i].WidthMM, producedBoards[i].LengthMM, producedBoards[i].Species, producedBoards[i].Grade, producedBoards[i].Count, producedBoards[i].VolumeM3, producedBoards[i].PricePerM3, op.ID).Scan(&producedBoards[i].ID, &producedBoards[i].PositionNumber)
+	for i := range boards {
+		b := &boards[i]
+		err := tx.QueryRow(ctx, boardQuery, orgID, b.HeightMM, b.WidthMM, b.LengthMM, b.Species, b.Grade,
+			b.Count, b.VolumeM3, b.PricePerM3, sawingID, receiptID).Scan(&b.ID, &b.PositionNumber)
 		if err != nil {
 			return err
 		}

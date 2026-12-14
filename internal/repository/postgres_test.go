@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"telegram-mini-app/internal/domain"
 	"testing"
@@ -39,7 +40,7 @@ func TestCreateLogArrival_Transaction(t *testing.T) {
 		t.Fatalf("ошибка создания тестового перевозчика: %v", err)
 	}
 
-	user, err := repo.CreateUser(ctx, "test_master", "password_hash", domain.RoleMaster)
+	user, err := repo.CreateUser(ctx, fmt.Sprintf("test_master_%d", org.ID), "password_hash", domain.RoleMaster)
 	if err != nil {
 		t.Fatalf("ошибка создания тестового пользователя: %v", err)
 	}

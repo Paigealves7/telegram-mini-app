@@ -41,7 +41,7 @@ func clearDemoOperations(ctx context.Context, tx pgx.Tx, org *domain.Organizatio
 	}
 	tables := []string{
 		"order_payments", "order_boards", "order_firewood", "sale_boards", "sales", "orders",
-		"sawed_logs", "boards", "sawing_operations", "log_items", "log_arrivals",
+		"sawed_logs", "boards", "board_receipts", "sawing_operations", "log_items", "log_arrivals",
 		"firewood_processing", "firewood_arrivals", "stock_adjustments", "firewood_stock_adjustments",
 	}
 	for _, table := range tables {

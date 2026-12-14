@@ -20,11 +20,15 @@ func lenLabel(mm int) string {
 
 // Роль берём из текущей лесопилки и фиксируем вместе с именем на момент операции.
 func adjustmentAuthor(ctx context.Context, tx pgx.Tx, orgID, userID int64) (name, role string, err error) {
+	return stockAuthor(ctx, tx, orgID, userID, false)
+}
+
+func stockAuthor(ctx context.Context, tx pgx.Tx, orgID, userID int64, allowMaster bool) (name, role string, err error) {
 	var u domain.User
 	err = tx.QueryRow(ctx, `SELECT u.id, u.username,
 		COALESCE(NULLIF(btrim(u.display_name), ''), '@' || NULLIF(btrim(u.tg_username, '@ '), ''), u.username),
 		COALESCE((SELECT m.role::text FROM organization_members m
-			WHERE m.user_id = u.id AND m.organization_id = $1 FOR SHARE), '')
+			WHERE m.user_id = u.id AND m.organization_id = $1 AND m.is_active FOR SHARE), '')
 		FROM users u WHERE u.id = $2 FOR SHARE`, orgID, userID).Scan(&u.ID, &u.Username, &name, &role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", ErrOrganizationMembershipNotFound
@@ -35,7 +39,7 @@ func adjustmentAuthor(ctx context.Context, tx pgx.Tx, orgID, userID int64) (name
 	if u.IsSuperAdmin() {
 		return name, "super_admin", nil
 	}
-	if role != string(domain.RoleManager) {
+	if role != string(domain.RoleManager) && !(allowMaster && role == string(domain.RoleMaster)) {
 		return "", "", ErrOrganizationMembershipNotFound
 	}
 	return name, role, nil
@@ -44,7 +48,10 @@ func adjustmentAuthor(ctx context.Context, tx pgx.Tx, orgID, userID int64) (name
 func boardForAdjustment(ctx context.Context, tx pgx.Tx, orgID, id int64) (domain.Board, error) {
 	var b domain.Board
 	err := tx.QueryRow(ctx, `SELECT position_number, height_mm, width_mm, length_mm, species, grade, count, volume_m3, price_per_m3
-		FROM boards WHERE organization_id = $1 AND id = $2 FOR UPDATE`, orgID, id).
+		FROM boards b WHERE organization_id = $1 AND id = $2
+			AND NOT EXISTS (SELECT 1 FROM board_receipts r WHERE r.organization_id = $1
+				AND r.id = b.receipt_id AND r.cancelled_at IS NOT NULL)
+		FOR UPDATE`, orgID, id).
 		Scan(&b.PositionNumber, &b.HeightMM, &b.WidthMM, &b.LengthMM, &b.Species, &b.Grade, &b.Count, &b.VolumeM3, &b.PricePerM3)
 	return b, err
 }
