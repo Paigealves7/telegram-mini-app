@@ -30,7 +30,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, orgID int64, order *doma
 	client, clientErr := s.repo.GetContractorName(ctx, orgID, createdOrder.ContractorID)
 	lines, linesErr := s.repo.GetOrderLines(ctx, orgID, createdOrder.ID)
 	if clientErr != nil || strings.TrimSpace(client) == "" {
-		client = fmt.Sprintf("Клиент №%d", createdOrder.ContractorID)
+		client = "Имя клиента недоступно"
 	}
 	var msg strings.Builder
 	fmt.Fprintf(&msg, "<b>Новая заявка №%d</b>\nПокупатель: %s\n\n<b>Состав заказа:</b>\n", createdOrder.OrderNumber, html.EscapeString(client))

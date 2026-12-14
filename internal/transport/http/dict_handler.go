@@ -22,7 +22,7 @@ func NewDictHandler(repo *repository.Repository) *DictHandler {
 
 func (h *DictHandler) GetContractors(w http.ResponseWriter, r *http.Request) {
 	orgID, ok := requireOrgID(w, r)
-	if !ok {
+	if !ok || !validPDFText(w, r.URL.Query()["q"]...) {
 		return
 	}
 	contractors, err := h.repo.GetContractors(r.Context(), orgID)
@@ -49,6 +49,9 @@ func (h *DictHandler) parseContractor(w http.ResponseWriter, r *http.Request, or
 	var req contractorReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "некорректный JSON", http.StatusBadRequest)
+		return nil, false
+	}
+	if !validPDFText(w, req.Name) {
 		return nil, false
 	}
 	req.Name = strings.Join(strings.Fields(req.Name), " ")

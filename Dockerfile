@@ -8,7 +8,7 @@ COPY . .
 RUN go build -o sawmill-backend ./cmd/main.go
 
 # Этап 2: Запуск
-FROM alpine:latest
+FROM postgres:15-alpine
 # font-dejavu: шрифт с кириллицей для PDF (ищется на диске при старте, из интернета не качается)
 RUN apk --no-cache add ca-certificates tzdata font-dejavu
 WORKDIR /root/

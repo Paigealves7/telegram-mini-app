@@ -1,6 +1,7 @@
 package domain
 
 type FirewoodProcessing struct {
+	BatchNumber int64   `json:"batch_number"`
 	ID          int64   `json:"id"`
 	Kind        string  `json:"kind"`
 	VolumeM3    float64 `json:"volume_m3"`

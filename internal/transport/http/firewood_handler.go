@@ -76,7 +76,7 @@ func (h *FirewoodHandler) CreateArrival(w http.ResponseWriter, r *http.Request) 
 		serverError(w, r, "не удалось записать приход дров", err)
 		return
 	}
-	log.Printf("FIREWOOD: пользователь %d записал приход дров %.3f м³ (№%d)", user.UserID, a.VolumeM3, a.ID)
+	log.Printf("FIREWOOD: организация %d, пользователь %d записал приход дров %.3f м³ (№%d)", orgID, user.UserID, a.VolumeM3, a.BatchNumber)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(a)

@@ -106,7 +106,8 @@ func (h *TelegramAuthHandler) LoginViaTelegram(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Имя и @username нужны только для списка сотрудников; сбой здесь не должен мешать входу.
+	// Имя для списка сотрудников и накладных сохраняем отдельно от ника.
+	// Ошибка обновления профиля не должна мешать входу.
 	displayName := strings.TrimSpace(data.User.FirstName + " " + data.User.LastName)
 	if err := h.repo.UpdateTelegramProfile(r.Context(), user.ID, displayName, data.User.Username); err != nil {
 		log.Printf("TG AUTH: не удалось сохранить имя пользователя %s: %v", username, err)

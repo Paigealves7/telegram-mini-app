@@ -84,7 +84,7 @@ func (r *Repository) SeedDemoData(ctx context.Context, orgID, actorID int64) err
 		if err != nil {
 			return err
 		}
-		first := domain.Order{OrderNumber: 1, MasterID: actorID, ContractorID: builder.ID, DeliveryPrice: 2500,
+		first := domain.Order{MasterID: actorID, ContractorID: builder.ID, DeliveryPrice: 2500,
 			Status: domain.OrderStatusInProgress, FirewoodItems: []domain.FirewoodOrderItem{{Kind: "split", VolumeM3: 4, Price: 3200}}}
 		if err := createOrderTx(ctx, tx, orgID, &first, []domain.OrderItem{{BoardID: boards[0].ID, Count: 20, Price: *boards[0].PricePerM3}}); err != nil {
 			return err
@@ -96,15 +96,11 @@ func (r *Repository) SeedDemoData(ctx context.Context, orgID, actorID int64) err
 			return err
 		}
 
-		second := domain.Order{OrderNumber: 2, MasterID: actorID, ContractorID: store.ID, Status: domain.OrderStatusInProgress}
-		if err := createOrderTx(ctx, tx, orgID, &second, []domain.OrderItem{
+		second := domain.Order{MasterID: actorID, ContractorID: store.ID, Status: domain.OrderStatusInProgress}
+		return createOrderTx(ctx, tx, orgID, &second, []domain.OrderItem{
 			{BoardID: boards[1].ID, Count: 30, Price: *boards[1].PricePerM3},
 			{BoardID: boards[2].ID, Count: 5, Price: *boards[2].PricePerM3},
-		}); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `UPDATE organizations SET last_order_number = $2 WHERE id = $1`, orgID, second.OrderNumber)
-		return err
+		})
 	})
 }
 
@@ -129,13 +125,13 @@ func seedDemoProduction(ctx context.Context, tx pgx.Tx, orgID, actorID, supplier
 	if err := ensureFirewoodSettings(ctx, tx, orgID); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO firewood_arrivals (organization_id, supplier_id, carrier_id, truck_number, volume_m3, arrival_date, created_by)
-		VALUES ($1, $2, $3, 'К805ОР196', 18, $4::date, $5)`, orgID, supplierID, carrierID, yesterday, actorID); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO firewood_arrivals (organization_id, supplier_id, carrier_id, truck_number, volume_m3, arrival_date, created_by, batch_number)
+		VALUES ($1, $2, $3, 'К805ОР196', 18, $4::date, $5, 1)`, orgID, supplierID, carrierID, yesterday, actorID); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO firewood_processing (organization_id, kind, volume_m3, coefficient, raw_m3, performer, date, comment, created_by)
-		SELECT s.organization_id, s.kind, p.volume, s.coefficient, p.volume * s.coefficient, 'Бригада переработки', $2::date, 'Берёзовые дрова', $3
-		FROM firewood_settings s JOIN (VALUES ('split', 10.000), ('round', 6.000)) AS p(kind, volume) USING (kind)
+	if _, err := tx.Exec(ctx, `INSERT INTO firewood_processing (organization_id, kind, volume_m3, coefficient, raw_m3, performer, date, comment, created_by, batch_number)
+		SELECT s.organization_id, s.kind, p.volume, s.coefficient, p.volume * s.coefficient, 'Бригада переработки', $2::date, 'Берёзовые дрова', $3, p.batch_number
+		FROM firewood_settings s JOIN (VALUES ('split', 10.000, 1), ('round', 6.000, 2)) AS p(kind, volume, batch_number) USING (kind)
 		WHERE s.organization_id = $1`, orgID, today, actorID); err != nil {
 		return nil, err
 	}
@@ -157,7 +153,7 @@ func seedDemoProduction(ctx context.Context, tx pgx.Tx, orgID, actorID, supplier
 
 func (r *Repository) DeleteOrder(ctx context.Context, orgID int64, id int64) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
-		if err := lockOrgShare(ctx, tx, orgID); err != nil {
+		if err := r.lockNumbering(ctx, tx, orgID); err != nil {
 			return err
 		}
 		var status domain.OrderStatus
@@ -182,14 +178,19 @@ func (r *Repository) DeleteOrder(ctx context.Context, orgID int64, id int64) err
 			}
 		}
 		// Вместе с заказом каскадно удаляются позиции, оплаты и списание готовых дров.
-		_, err := tx.Exec(ctx, `DELETE FROM orders WHERE organization_id = $1 AND id=$2`, orgID, id)
+		if _, err := tx.Exec(ctx, `DELETE FROM orders WHERE organization_id = $1 AND id=$2`, orgID, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE organizations
+			SET last_order_number = (SELECT COALESCE(MAX(order_number), 0) FROM orders WHERE organization_id = $1)
+			WHERE id = $1`, orgID)
 		return err
 	})
 }
 
 func (r *Repository) DeleteSale(ctx context.Context, orgID int64, id int64) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
-		if err := lockOrgShare(ctx, tx, orgID); err != nil {
+		if err := r.lockNumbering(ctx, tx, orgID); err != nil {
 			return err
 		}
 		var orderSale bool
@@ -221,7 +222,7 @@ func reverseSale(ctx context.Context, tx pgx.Tx, orgID int64, id int64) error {
 
 func (r *Repository) DeleteLogArrival(ctx context.Context, orgID int64, id int64) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
-		if err := lockOrgShare(ctx, tx, orgID); err != nil {
+		if err := r.lockNumbering(ctx, tx, orgID); err != nil {
 			return err
 		}
 		var arrivalID int64
@@ -249,7 +250,7 @@ func (r *Repository) DeleteLogArrival(ctx context.Context, orgID int64, id int64
 
 func (r *Repository) DeleteSawing(ctx context.Context, orgID int64, id int64) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
-		if err := lockOrgShare(ctx, tx, orgID); err != nil {
+		if err := r.lockNumbering(ctx, tx, orgID); err != nil {
 			return err
 		}
 		var operationID int64
@@ -305,30 +306,45 @@ func (r *Repository) DeleteSawing(ctx context.Context, orgID int64, id int64) er
 	})
 }
 
-func (r *Repository) UpdateBoard(ctx context.Context, orgID int64, b domain.Board, actorID int64) error {
+func (r *Repository) UpdateBoard(ctx context.Context, orgID int64, b domain.Board, actorID int64, reason string) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
 		if err := lockOrgShare(ctx, tx, orgID); err != nil {
 			return err
 		}
-		var oldCount int
-		var oldVolume float64
-		if err := tx.QueryRow(ctx, `SELECT count, volume_m3 FROM boards WHERE organization_id = $1 AND id=$2 FOR UPDATE`, orgID, b.ID).Scan(&oldCount, &oldVolume); err != nil {
+		old, err := boardForAdjustment(ctx, tx, orgID, b.ID)
+		if err != nil {
 			return err
+		}
+		b.PositionNumber = old.PositionNumber
+		sameSpec := b.HeightMM == old.HeightMM && b.WidthMM == old.WidthMM && b.LengthMM == old.LengthMM &&
+			b.Species == old.Species && b.Grade == old.Grade
+		samePrice := old.PricePerM3 == b.PricePerM3 ||
+			(old.PricePerM3 != nil && b.PricePerM3 != nil && *old.PricePerM3 == *b.PricePerM3)
+		if sameSpec && samePrice && b.Count == old.Count && b.VolumeM3 == old.VolumeM3 {
+			return nil
+		}
+		label := boardLabel(b)
+		if !sameSpec {
+			label = boardLabel(old) + " → " + label
+		}
+		if !samePrice {
+			label += " · цена за м³ " + priceLabel(old.PricePerM3) + " → " + priceLabel(b.PricePerM3)
 		}
 		if _, err := tx.Exec(ctx, `UPDATE boards SET species=$3, grade=$4, height_mm=$5, width_mm=$6,
 			length_mm=$7, count=$8, volume_m3=$9, price_per_m3=$10 WHERE organization_id = $1 AND id=$2`,
 			orgID, b.ID, b.Species, b.Grade, b.HeightMM, b.WidthMM, b.LengthMM, b.Count, b.VolumeM3, b.PricePerM3); err != nil {
 			return err
 		}
-		deltaCount, deltaVolume := b.Count-oldCount, round3(b.VolumeM3-oldVolume)
-		if deltaCount == 0 && deltaVolume == 0 {
-			return nil
-		}
-		label := fmt.Sprintf("%s · доска %d×%d · %s", b.Species, b.HeightMM, b.WidthMM, lenLabel(b.LengthMM))
-		_, err := tx.Exec(ctx, `INSERT INTO stock_adjustments
-			(organization_id, kind, item_id, item_label, delta_count, delta_volume, reason, note, created_by)
-			VALUES ($1, 'board',$2,$3,$4,$5,'other','Прямое редактирование позиции',$6)`,
-			orgID, b.ID, label, deltaCount, deltaVolume, actorID)
-		return err
+		return saveStockAdjustment(ctx, tx, orgID, &domain.StockAdjustment{
+			Kind: "board", ItemID: b.ID, ItemLabel: label, CreatedBy: actorID, Reason: "other", Note: reason,
+			BeforeCount: &old.Count, BeforeVolume: &old.VolumeM3, AfterCount: &b.Count, AfterVolume: &b.VolumeM3,
+		})
 	})
+}
+
+func priceLabel(price *float64) string {
+	if price == nil {
+		return "не указана"
+	}
+	return fmt.Sprintf("%.2f ₽", *price)
 }

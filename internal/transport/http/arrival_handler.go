@@ -59,6 +59,11 @@ func (h *ArrivalHandler) CreateArrival(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	for _, item := range req.Items {
+		if !validPDFText(w, item.Species) {
+			return
+		}
+	}
 	if err := Validate.Struct(req); err != nil {
 		http.Error(w, validationMessage(err), http.StatusBadRequest)
 		return

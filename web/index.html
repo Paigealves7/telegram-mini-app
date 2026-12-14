@@ -138,7 +138,6 @@ button.li:active{background-color:rgba(255,255,255,.06)}
 .quickcon-edit{grid-column:1/-1;display:grid;gap:10px;min-width:0;margin-bottom:16px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--s1)}
 .quickcon-edit .fld{margin:0}
 .quickcon-edit .two{margin:0}
-@media(max-width:767px){#tabs .tab[data-v="cons"]{display:none}}
 .fs{grid-column:span 2;margin:32px 0 16px;font-size:20px;font-weight:500}.fgrid>.fs:first-child{margin-top:0}
 .fld{grid-column:span 2;margin-bottom:16px;min-width:0}.fld.half{grid-column:span 1;align-self:end}
 .fld>label{display:block;margin-bottom:8px;color:var(--t2);font-size:14px;font-weight:500}
@@ -394,8 +393,28 @@ body[data-view="home"] #view{display:block}
 .payment-summary,.order-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--t2);margin:9px 0}
 .payment-summary b,.order-meta b{color:var(--t1);font-weight:500}
 .order-card .bar{height:4px}.order-card .bar i{background:var(--ok)}
-.order-actions{display:flex;gap:6px;flex-wrap:wrap}
-.order-actions button{flex:1;min-height:36px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--s2);font-size:11px;white-space:nowrap}
+article.order-card{display:flex;flex-direction:column;container-type:inline-size}
+.order-card .payment-summary{margin-top:auto;padding-top:10px;flex-wrap:wrap}
+.order-meta b,.payment-summary b,.compact-total,.order-card .bar{flex-shrink:0;white-space:nowrap}
+.order-meta b{font-size:17px}
+.order-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:10px;border-top:1px solid var(--line)}
+.order-actions :only-child,.order-actions .primary:first-child,.order-actions [data-v$=":in_progress"]{grid-column:1/-1}
+.order-actions [data-v$=":in_progress"]{order:-1}
+.order-actions [data-a="pdf"],.order-actions .order-cancel{background:transparent}
+.order-actions .order-cancel{border-color:transparent}
+.order-actions [data-a="pay"]:not(:has(+ .primary)){background:var(--wood);color:var(--ink)}
+.order-actions button{min-width:0;min-height:44px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--s2);font-size:13px;font-weight:600;white-space:nowrap}
+@container(max-width:290px){.order-actions button{font-size:12px;padding-inline:1px}}
+@container(max-width:220px){.order-actions{grid-template-columns:minmax(0,1fr)}}
+@container(min-width:360px) and (max-width:659px){
+ .order-actions:has(>button:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
+ .order-actions:has(>button:nth-child(5)) button{grid-column:span 2}
+ .order-actions:has(>button:nth-child(5)) :is([data-a="pdf"],.order-cancel){grid-column:span 3}
+}
+@container(min-width:660px){
+ .order-actions{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+ .order-actions .primary:first-child,.order-actions [data-v$=":in_progress"]{grid-column:auto}
+}
 .order-actions .primary{background:var(--wood);color:var(--ink)}
 .order-cancel,.btn.order-cancel,.form-error{color:var(--err)}
 .btn.admin-delete{color:var(--err);border-color:var(--err)}
@@ -482,7 +501,7 @@ body.noauth #sheet{display:none}
  body.form:not(.dock-form) .act{left:240px;right:var(--inspector)}
  body.noauth{display:block;height:auto}body.noauth #view{margin:0;padding:20px;overflow:auto}
 }
-@media(min-width:1440px){#sr{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}#sr>.rev{grid-column:1/-1}#sr>.workspace-card{margin-top:0!important}:root{--inspector:380px}.resource-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1440px){:root{--inspector:380px}.resource-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @keyframes inspector-in{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:none}}
 
 
@@ -514,7 +533,32 @@ html[data-t="light"] .seg,html[data-t="light"] .utabs{background:#e4e7ee;border:
 html[data-t="light"] .seg button.on,html[data-t="light"] .utab.on{background:#fff;color:#111315;box-shadow:0 2px 6px rgba(0,0,0,.08)}
 .utab .tab-count{letter-spacing:0!important;font-feature-settings:normal}
 @media(max-width:767px){.tabs{bottom:0;left:0;right:0;border-radius:0;border:0;border-top:1px solid var(--line);padding:6px 8px calc(env(safe-area-inset-bottom,0px)*.55 + 4px)}}
-#sr{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+#view:has(>#sr){container-type:inline-size}
+#sr{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;font-variant-numeric:tabular-nums}
+#sr>*{min-width:0;grid-column:1/-1}
+#sr>.workspace-card{display:flex;flex-direction:column;margin:0;padding:16px}
+#sr .workspace-card h2{margin:0 0 6px;line-height:1.35}
+#sr .stats-firewood>div{display:flex;flex-direction:column;flex:1}
+#sr .dl{flex:1;gap:10px;font-size:13px;padding:12px 0}
+#sr .dl span,.stat-row-head b,.efficiency>div{min-width:0;overflow-wrap:anywhere}
+#sr .dl b{text-align:right;font-size:16px;font-weight:600}
+#sr .dl small{display:block;font-size:12px;margin-top:3px}
+#sr .dl b,#sr .big,#sr .stat-row strong,#sr .dc,#sr .tt-v,#sr .efficiency b{white-space:nowrap;font-variant-numeric:tabular-nums}
+#sr .stat-row-meta{flex-wrap:wrap}
+#sr .stat-row-meta .mut,#sr .rv-d .mut{overflow-wrap:normal}
+#sr .stat-row-head{flex-wrap:wrap}
+#sr .efficiency b{margin-top:auto}
+#ssum .tots{grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+#ol .grp{gap:10px}
+#ol .grp b{white-space:nowrap}
+#ol .order-card,#sr .workspace-card{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@container(max-width:460px){
+ #sr .tots{grid-template-columns:minmax(0,1fr)}
+ #sr .tt{flex-direction:row;align-items:center;justify-content:space-between;min-height:46px}
+ #sr .tt-v{margin:0;font-size:18px}
+ #sr>.rev .big{font-size:clamp(21px,8cqi,30px)}
+ #sr .dl b{font-size:14px}
+}
 #sr>.tots{grid-column:1/-1;margin:0}
 #sr .rev{padding:16px}#sr .rev .big{font-size:32px;margin:6px 0}
 #sr .rv-d{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
@@ -527,7 +571,17 @@ html[data-t="light"] .seg button.on,html[data-t="light"] .utab.on{background:#ff
 .efficiency{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .efficiency>div{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:10px;background:var(--s2);font-size:11px}
 .efficiency b{font-size:20px}.stats-firewood .dl{font-size:13px;padding:10px 0}
-@media(min-width:1440px){#sr{grid-template-columns:repeat(2,minmax(0,1fr))}#sr>.rev{grid-column:1/-1}}
+@container(min-width:730px){
+ #sr{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ #sr>.workspace-card{grid-column:auto;padding:20px}
+ #sr .workspace-card h2{font-size:18px}
+}
+@container(min-width:960px){
+ #sr>.rev{grid-column:1}
+ #sr>.tots{grid-column:2}
+ #sr .tt{justify-content:center;gap:10px}
+ #sr .tt-v{margin:0}
+}
 
 
 html.in-telegram body.sub #hb{display:none}
@@ -591,8 +645,6 @@ body[data-view="home"] .home-grid,body[data-view="home"] .home-feed{display:grid
  #ol>.card-group,#jl>.card-group{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:14px}
  #ol>.card-group>.grp,#jl>.card-group>.grp{grid-column:1/-1}
  #jl .card-group>.li{margin:0}
- .order-actions{justify-content:flex-end}
- .order-actions button{flex:0 0 auto;width:auto;min-height:36px;height:36px;padding:0 16px;font-size:13px}
  body[data-view="profile"] #view{width:100%;max-width:640px;justify-self:center}
  .profile-logout{width:auto;min-width:180px}
  .side-profile.on{background:var(--s3);border-radius:12px;box-shadow:0 0 0 6px var(--s3)}
@@ -627,10 +679,12 @@ body[data-view="home"] .home-grid,body[data-view="home"] .home-feed{display:grid
  #sl>.card-group{padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--s1);grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
  #sl .card-group>.grp{margin:0;justify-content:flex-start;gap:16px}
  #sl .card-group>.li{background:var(--s2)}
- #ol{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
- #ol>.card-group{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+ #ol,#ol>.card-group{grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr))}
+ #ol:has(>.card-group){grid-template-columns:minmax(0,1fr)}
+ #ol .order-card{padding:18px;border-radius:18px}
+ #ol .order-head b{font-size:17px}
+ #ol .order-head small,#ol .order-content,#ol .payment-summary{font-size:13px}
  #jl>.card-group{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
- .order-actions{gap:6px}.order-actions button{padding:0 10px;font-size:12px}
  #sheet,#sheet.on{position:fixed;inset:0;display:block;grid-column:auto;grid-row:auto;width:auto;height:auto;padding:0;border:0;z-index:60;overflow:hidden;background:transparent;transition:visibility 0s .25s}
  #sheet:not(.on){visibility:hidden;pointer-events:none}
  #sheet.on{visibility:visible;pointer-events:auto;transition-delay:0s}
@@ -729,7 +783,21 @@ html.lite .org-choice:active,html.lite button:is(.side-org,.mobile-org):active{t
 .track{display:block;height:4px;background:var(--s3);border-radius:8px;overflow:hidden}
 .track>i{display:block;height:100%;background:#9c977f;border-radius:inherit}
 .stock-share .track{grid-column:1/-1}.stock-share:nth-last-child(2) .track>i{background:#739b8a}.stock-share:last-child .track>i{background:#b58d67}
-.home-order small,.home-order strong{display:block}.home-order small{margin:3px 0}
+.home-order small,.home-order strong{display:block;overflow:hidden;text-overflow:ellipsis}
+.shift-orders{container-type:inline-size}
+@container(max-width:300px){
+ .home-order{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .home-order .order-money{grid-column:2;grid-row:1/3}
+ .home-order .st{justify-self:start}
+}
+@media(min-width:768px) and (max-width:959px){
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #hd .shift-grid:has(>.workspace-card:nth-child(2)){grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:359px),(min-width:960px) and (max-width:1040px){
+ .metrics .metric-label i{display:none}
+}
+.home-order small{margin:3px 0}
 .order-empty{display:grid;justify-items:center;align-content:center;gap:12px;min-height:130px;color:var(--t2)}
 .event-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:12px 0;border-top:1px solid var(--line);font-size:13px}
 .event-row>i{grid-row:span 2}.event-row b{grid-column:3;grid-row:1;white-space:nowrap}.event-row time{grid-column:3;text-align:right}.event-detail{grid-row:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.event-kind{display:none}
@@ -777,6 +845,21 @@ html.lite :is(.journal-entry>.li-l,.journal-chevron){transition:none}
 #subscription-banner[data-state="warning"]{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,var(--line));background:color-mix(in srgb,var(--warn) 7%,var(--s1))}
 body.noauth #subscription-banner:not([hidden]){display:none}
 @media(min-width:768px){#subscription-banner:not([hidden]){margin-inline:max(24px,calc((100% - 1072px)/2))}}
+/* Журнал корректировок */
+#adjustments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;align-items:start}
+.adjustment{min-width:0;display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--glass);box-shadow:var(--fx);overflow-wrap:anywhere;line-height:1.4;font-size:14px}
+.adjustment>strong{font-size:16px;font-weight:600}
+.adjust-meta,.adjust-change,.adjust-delta{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.adjust-meta,.adjust-change{justify-content:space-between}
+.adjust-meta{border-top:1px solid var(--line);padding-top:12px;color:var(--t2);font-size:13px}
+.adjust-meta b{display:block;color:var(--t1);font-size:14px}
+.adjust-meta time,.adjust-change span,.adjust-delta b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.adjust-delta{font-size:17px;font-weight:600}
+.adjust-delta span{padding:4px 10px;border-radius:var(--r-pill);background:var(--s2);font-size:13px}
+.adjust-minus{color:var(--bad)}.adjust-plus{color:var(--ok)}
+.adjust-change,.adjustment .mut{color:var(--t2)}
+.adjust-change{justify-content:flex-start;gap:4px 8px}
+#adjust-more{width:fit-content;margin:16px auto 0}
 </style>
 </head>
 <body class="noauth">
@@ -956,6 +1039,11 @@ async function api(path, opts = {}) {
     opts.signal?.removeEventListener('abort', abort);
   }
   if (reqEpoch !== orgEpoch || session !== token() || opts.signal?.aborted) throw staleRequest;
+  const actualRole = r.headers.get('X-Organization-Role');
+  if (actualRole && !S.isSuperAdmin && S.orgId && actualRole !== S.role) {
+    await loadConfig();
+    if (reqEpoch !== orgEpoch) throw staleRequest;
+  }
   let data = null;
   if (text) { try { data = JSON.parse(text); } catch {} }
   if (!r.ok) {
@@ -989,6 +1077,7 @@ function resetOrgState(id) {
   clearTimeout(DEB);
   statsRequest++;
   cancelJournal();
+  adjustmentRequest?.abort();
   Object.assign(D, {boards: [], logs: [], orders: [], con: {}, cl: [], debts: [], fw: {raw_m3: 0}, staff: [], invites: []});
   journalLinks.clear();
   Object.assign(S, {orgId: +id || 0, org: null, previewRole: '', tab: 'home', stack: [], jt: '', jq: '', wt: 'boards', wq: '', wsp: '', of: 'all', oq: '', donefilter: 'all', cq: '', staffq: '', range: 'month'});
@@ -1020,9 +1109,20 @@ function renderSubscription() {
   banner.innerHTML = ic(expired ? 'eye' : 'warn') + `<span>${esc(message)}</span>`;
 }
 
-async function loadConfig({open, forceChoice = false} = {}) {
+let configVersion = 0, loadingConfig = false;
+async function checkAccess() {
+  if (loadingConfig || document.hidden || !token() || S.isSuperAdmin || (!S.orgId && S.cur !== 'pending')) return;
+  await loadConfig({background: true});
+}
+document.addEventListener('visibilitychange', checkAccess);
+setInterval(checkAccess, 30000);
+
+async function loadConfig({open, forceChoice = false, background = false} = {}) {
+  const version = ++configVersion;
+  loadingConfig = true;
   try {
     const c = await api('/config');
+    if (version !== configVersion) return false;
     if (!c) throw new Error('Не удалось загрузить настройки');
     const superAdmin = c.is_super_admin === true;
     const selected = c.organization?.is_active === false && !superAdmin ? 0 : +c.organization_id || 0;
@@ -1030,7 +1130,8 @@ async function loadConfig({open, forceChoice = false} = {}) {
     const id = forceChoice || unavailablePreview ? 0 : selected;
     const current = S.cur;
     const previousRole = S.role;
-    if (id !== S.orgId) resetOrgState(id);
+    if (background && id === S.orgId && c.role === previousRole && superAdmin === S.isSuperAdmin && (id || !c.organizations?.length)) return true;
+    if (id !== S.orgId || (id && !superAdmin && previousRole !== c.role)) resetOrgState(id);
     if (!superAdmin || unavailablePreview || forceChoice) clearRolePreview();
     CFG = {...CFG, ...c};
     S.orgs = (c.organizations || []).filter(org => org.is_active);
@@ -1054,11 +1155,13 @@ async function loadConfig({open, forceChoice = false} = {}) {
     }
     return true;
   } catch (e) {
-    if (e === staleRequest) return false;
+    if (background || version !== configVersion || e === staleRequest) return false;
     if (forceChoice || S.cur === 'orgloading') {
       orgGate('orgloading', `<section class="login"><h1>Не удалось загрузить лесопилки</h1><p class="sub">${esc(e.message)}</p><button class="btn" data-a="checkaccess">Повторить</button>${logoutButton()}</section>`);
     } else reportError(e);
     return false;
+  } finally {
+    if (version === configVersion) loadingConfig = false;
   }
 }
 async function loadStock() { const [b, l, f] = await Promise.all([safe('/boards'), safe('/logs'), safe('/firewood/stock')]); if (b) D.boards = b; if (l) D.logs = l; if (f) D.fw = f; return !!b && !!l && !!f; }
@@ -1121,7 +1224,7 @@ function buildTabs() {
   const t = [['home', 'home', 'Главная'], ['stock', 'box', 'Склад']];
   if (canOrd()) t.push(['orders', 'order', 'Заказы']);
   t.push(['journal', 'journal', 'Журнал']);
-  if(S.role==='manager') t.push(['stats','chart','Отчёты'], ['cons','user','Контрагенты']);
+  if(S.role==='manager') t.push(['stats','chart','Отчёты']);
   $('#tabs').innerHTML = `<div class="side-brand">${ic('mark')}<span>URMANIT<small>Система учёта</small></span></div>${orgIdentity()}` + t.map(x => `<button class="tab" data-a="go" data-v="${x[0]}" aria-label="${x[2]}" title="${x[2]}">${ic(x[1])}<span>${x[2]}</span></button>`).join('') + `<div class="side-create"><span class="section-label">Создать</span>${quickBar()}</div><div class="side-footer"><button class="side-profile" data-a="go" data-v="profile"><span class="side-avatar">${esc((S.name || '?')[0].toUpperCase())}</span><span><b>${esc(S.name || 'Профиль')}</b><small>${esc(ROLE[S.role])}</small></span>${ic('chev')}</button></div>`;
   theme();
 }
@@ -1154,6 +1257,7 @@ function show(v, p) {
   if(ASK) settle(false);
   closeSheet();
   if (S.cur === 'journal' && v !== 'journal') cancelJournal();
+  if (S.cur === 'adjlog') adjustmentRequest?.abort();
   S.cur = v;
   document.body.dataset.view = v;
   const f = FORMS[v], sub = !!f || v === 'stats' || v === 'profile' || v === 'staff' || v === 'cons' || v === 'adjlog';
@@ -1205,16 +1309,16 @@ const sdate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d
 const oPaid = o => +o.paid_amount || 0;
 const oDue = o => Math.max(osum(o) - oPaid(o), 0);
 const payTxt = o => { const t = osum(o); if (t <= 0 || o.status === 'canceled') return ''; return oPaid(o) >= t - .005 ? 'оплачен' : oPaid(o) > 0 ? 'долг ' + fmt(oDue(o), 0) + ' ₽' : 'не оплачен'; };
-const onum = o => o?.order_number || o?.order_id || o?.id;
-const orderNumberFor = id => onum(D.orders.find(o => o.id == id) || D.debts.find(o => o.order_id == id)) || id;
-const orderContents = o => [...(o.items || []).map(p => { const b = p.height_mm ? p : D.boards.find(x=>x.id==p.board_id) || p; return `${b.height_mm ? boardTitle(b) + ' · ' + lenM(b.length_mm) : 'Доски · позиция №' + p.board_id} — ${fmt(p.count,0)} шт${p.volume_m3 != null ? ' · '+fmt(p.volume_m3,3)+' м³' : ''}`; }), ...(o.firewood_items || []).map(p=>`${FW_NAMES[p.kind] || 'Дрова'} — ${fmt(p.volume_m3,3)} м³`)];
-const oRow = o => { const t = osum(o), paid=oPaid(o), contents=orderContents(o); if(o.status==='completed' && oDue(o)<=.005) return `<button class="order-card order-compact" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))} · ${esc(sdate(o.created_at))}</b><small>${esc(D.con[o.contractor_id]||'Клиент №'+o.contractor_id)}</small></span><span class="compact-total"><b>${fmt(t,0)} ₽</b><small>✓ Оплачен</small></span><span class="compact-content">${esc(contents.join('; '))}</span></button>`; return `<article class="order-card">
-<button class="order-head" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))}</b><small>${esc(D.con[o.contractor_id] || 'Клиент №'+o.contractor_id)}</small></span>${stl(o.status)}</button>
+const onum = o => o?.order_number || '—';
+const orderNumberFor = id => onum(D.orders.find(o => o.id == id) || D.debts.find(o => o.order_id == id));
+const orderContents = o => [...(o.items || []).map(p => { const b = p.height_mm ? p : D.boards.find(x=>x.id==p.board_id) || p; return `${b.height_mm ? boardTitle(b) + ' · ' + lenM(b.length_mm) : p.position_number ? 'Доски · позиция №' + p.position_number : 'Доски'} — ${fmt(p.count,0)} шт${p.volume_m3 != null ? ' · '+fmt(p.volume_m3,3)+' м³' : ''}`; }), ...(o.firewood_items || []).map(p=>`${FW_NAMES[p.kind] || 'Дрова'} — ${fmt(p.volume_m3,3)} м³`)];
+const oRow = o => { const t = osum(o), paid=oPaid(o), contents=orderContents(o); if(o.status==='completed' && oDue(o)<=.005) return `<button class="order-card order-compact" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))} · ${esc(sdate(o.created_at))}</b><small>${esc(D.con[o.contractor_id]||'Клиент не указан')}</small></span><span class="compact-total"><b>${fmt(t,0)} ₽</b><small>✓ Оплачен</small></span><span class="compact-content">${esc(contents.join('; '))}</span></button>`; return `<article class="order-card">
+<button class="order-head" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))}</b><small>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</small></span>${stl(o.status)}</button>
 ${contents.length ? `<div class="order-content">${contents.map(x=>`<span>${esc(x)}</span>`).join('')}</div>` : ''}
-<div class="payment-summary"><span>Оплачено <b>${fmt(paid,0)} ₽</b></span><span>${o.status==='canceled' ? 'Отменён' : 'Долг '+fmt(oDue(o),0)+' ₽'}</span></div>
+<div class="payment-summary"><span>Оплачено <b>${fmt(paid,0)}&nbsp;₽</b></span><span>${o.status==='canceled' ? 'Отменён' : 'Долг '+fmt(oDue(o),0)+' ₽'}</span></div>
 <div class="bar"><i style="--w:${t>0 ? Math.min(100,paid/t*100) : 0}%"></i></div>
 <div class="order-meta"><span>${esc(odate(o,{day:'numeric',month:'short'}))}</span><b>${fmt(t,0)} ₽</b></div>
-<div class="order-actions"><button data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>${canOrd() && o.status!=='canceled' && t>0 ? `<button data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}${canOrd() && isOpen(o) ? `<button class="primary" data-a="done" data-v="${esc(o.id)}">Завершить</button>` : ''}${orderStatusButtons(o)}</div></article>`; };
+<div class="order-actions">${canOrd() && o.status!=='canceled' && t>0 ? `<button data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}${canOrd() && isOpen(o) ? `<button class="primary" data-a="done" data-v="${esc(o.id)}">Завершить</button>` : ''}<button data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>${orderStatusButtons(o)}</div></article>`; };
 const pl = (n, f) => { n = Math.abs(n) % 100; const k = n % 10; return n > 10 && n < 20 ? f[2] : k > 1 && k < 5 ? f[1] : k === 1 ? f[0] : f[2]; };
 const fmtR = n => n >= 1e6 ? fmt(n / 1e6, 1) + ' млн' : fmt(n, 0);
 const tot = (a, f) => a.reduce((x, y) => x + (+f(y) || 0), 0);
@@ -1241,7 +1345,7 @@ const quickActions = () => [canOrd() && ['arrival','Приход леса','arri
 const quickBar = () => quickActions().map(([k,l,i]) => `<button class="quick-btn" data-a="new" data-v="${k}">${ic(i)}<span>${l}</span></button>`).join('');
 function homeOrderRow(o) {
   const total=osum(o), paid=oPaid(o), percent=total>0 ? Math.min(100,Math.max(0,Math.round(paid/total*100))) : 0;
-  return `<button class="home-order" data-a="order" data-v="${esc(o.id)}"><span><strong>Заказ №${esc(onum(o))}</strong><small>${esc(D.con[o.contractor_id] || 'Клиент №'+o.contractor_id)}</small></span><span class="order-money"><b>${fmt(total,0)} ₽</b><small>Оплачено ${percent}%</small><i class="track"><i style="width:${percent}%"></i></i></span>${stl(o.status)}</button>`;
+  return `<button class="home-order" data-a="order" data-v="${esc(o.id)}"><span><strong>Заказ №${esc(onum(o))}</strong><small>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</small></span><span class="order-money"><b>${fmt(total,0)} ₽</b><small>Оплачено ${percent}%</small><i class="track"><i style="width:${percent}%"></i></i></span>${stl(o.status)}</button>`;
 }
 async function vHome() {
   const v = $('#view');
@@ -1251,13 +1355,13 @@ async function vHome() {
   if (!stockOK) { $('#hd').innerHTML = fail('Не удалось загрузить остатки', 'home'); return; }
   if (orders) D.orders = orders;
   const bv = sum(D.boards,'volume_m3'), bc = sum(D.boards,'count'), lv = sum(D.logs,'volume_m3');
-  const open = D.orders.filter(isOpen), fw = D.fw, ready = (+fw.split_m3 || 0) + (+fw.round_m3 || 0);
+  const open = D.orders.filter(isOpen), ready = (+D.fw.split_m3 || 0) + (+D.fw.round_m3 || 0);
   const batches = new Set(D.logs.map(x=>x.arrival_id)).size;
   const metric = (label,value,sub,tab) => `<button class="metric" data-a="homekpi" data-v="${tab}"><span class="metric-label">${label}<i>${ic(({boards:"box",logs:"arrival",firewood:"box",orders:"order",journal:"sawing"})[tab])}</i></span><strong>${value}</strong><small>${sub}</small></button>`;
   $('#hd').innerHTML = `<div class="metrics">
-    ${metric('Готовая продукция',fmt(bv,2)+' м³',fmt(bc,0)+' шт','boards')}
+    ${metric('Пиломатериалы',fmt(bv,2)+' м³',fmt(bc,0)+' шт','boards')}
     ${metric('Сырьё · брёвна',fmt(lv,2)+' м³',batches+' '+pl(batches,['партия','партии','партий']),'logs')}
-    ${metric('Дрова · сырьё',fmt(fw.raw_m3,2)+' м³','Готовые: '+fmt(ready,2)+' м³','firewood')}
+    ${metric('Готовые дрова',fmt(ready,2)+' м³','Колотые и чурбаки','firewood')}
     ${canOrd() ? metric('Активные заказы',orders ? open.length : '—',orders ? 'В работе' : 'Не удалось загрузить','orders') : metric('Производство','Распил','Перейти в журнал','journal')}
     </div><div class="shift-grid"><section id="tdy" class="workspace-card"></section>
     ${canOrd() ? `<section class="workspace-card shift-orders"><div class="sh"><h2>Заказы в работе <span class="tag">${open.length}</span></h2><button class="lnk" data-a="go" data-v="orders">Все →</button></div>${orders ? (open.length ? open.slice(0,3).map(homeOrderRow).join('') : '<div class="order-empty"><strong>Открытых заказов нет</strong><button class="lnk" data-a="new" data-v="order">+ Создать заказ</button></div>') : '<p class="mut">Заказы временно недоступны</p>'}${orders && open.length ? `<div class="open-balance"><span>К оплате по открытым заказам</span><b>${fmt(tot(open,o=>Math.max(0,osum(o)-oPaid(o))),0)} ₽</b></div>` : ''}</section>` : ''}
@@ -1278,16 +1382,16 @@ async function homeExtra() {
     ['Распилено',saw ? today(saw,'date',sIn) : null],
     ['Продано',sal ? today(sal,'created_at',x=>x.total_volume) : null]
   ];
-  const stock=[['Пиломатериалы',sum(D.boards,'volume_m3')],['Брёвна',sum(D.logs,'volume_m3')],['Дрова',['raw_m3','split_m3','round_m3'].reduce((n,k)=>n+(+D.fw[k]||0),0)]];
+  const stock=[['Пиломатериалы',sum(D.boards,'volume_m3')],['Брёвна',sum(D.logs,'volume_m3')],['Сырьё для дров',+D.fw.raw_m3||0],['Готовые дрова',['split_m3','round_m3'].reduce((n,k)=>n+(+D.fw[k]||0),0)]];
   const total=stock.reduce((n,row)=>n+row[1],0);
   panel.innerHTML=`<div class="sh"><h2>Смена за сегодня</h2><small>${sdate(td)}</small></div>
     <div class="shift-values">${shift.map(([label,n])=>`<div><small>${label}</small><strong>${n==null?'—':fmt(n,2)+' м³'}</strong></div>`).join('')}</div>
     <h3>Структура склада</h3>${stock.map(([label,n])=>{const pc=total?n/total*100:0;return `<div class="stock-share"><span>${label}</span><b>${fmt(n,2)} м³</b><small>${fmt(pc,0)}%</small><i class="track"><i style="width:${pc}%"></i></i></div>`}).join('')}`;
   const ev = [];
-  (arr || []).forEach(x => ev.push({id: x.id, d: x.arrival_date, i: 'arrival', t: 'Приход леса', s: D.con[x.supplier_id] || 'Поставщик №' + x.supplier_id, v: fmt(sum(x.items || [], 'volume_m3'), 2) + ' м³'}));
+  (arr || []).forEach(x => ev.push({id: x.id, d: x.arrival_date, i: 'arrival', t: 'Приход леса', s: D.con[x.supplier_id] || 'Поставщик не указан', v: fmt(sum(x.items || [], 'volume_m3'), 2) + ' м³'}));
   (saw || []).forEach(x => ev.push({id: x.id, d: x.date, i: 'sawing', t: 'Распил', s: 'Сырья ' + fmt(sIn(x), 2) + ' м³', v: fmt(sOut(x), 2) + ' м³'}));
-  (sal || []).forEach(x => ev.push({id: x.id, d: x.created_at, i: 'cash', t: 'Продажа', s: D.con[x.contractor_id] || 'Клиент №' + x.contractor_id, v: fmt(x.total_volume, 2) + ' м³'}));
-  (wood||[]).forEach(x=>ev.push({id:x.id,d:x.arrival_date,i:'box',t:'Приход дров',s:D.con[x.supplier_id]||'Поставщик №'+x.supplier_id,v:fmt(x.volume_m3,2)+' м³'}));
+  (sal || []).forEach(x => ev.push({id: x.id, d: x.created_at, i: 'cash', t: 'Продажа', s: D.con[x.contractor_id] || 'Клиент не указан', v: fmt(x.total_volume, 2) + ' м³'}));
+  (wood||[]).forEach(x=>ev.push({id:x.id,d:x.arrival_date,i:'box',t:'Приход дров',s:D.con[x.supplier_id]||'Поставщик не указан',v:fmt(x.volume_m3,2)+' м³'}));
   const last = ev.filter(e => dayKey(e.d)).sort((a, b) => (new Date(b.d) - new Date(a.d)) || (b.id - a.id)).slice(0, 8);
   $('#rcn').innerHTML=`<div class="sh"><h2>Последние операции</h2><button class="lnk" data-a="go" data-v="journal">Весь журнал →</button></div>${last.length ? last.map(e=>`<div class="event-row"><i>${ic(e.i)}</i><strong>${e.t}</strong><span class="event-detail">${esc(e.s)}</span><small class="event-kind">${e.i==='cash'?'Сбыт':e.i==='sawing'?'Производство':'Приёмка'}</small><b>${e.v}</b><time>${esc(when(e.d))}</time></div>`).join('') : '<p class="mut">Операций пока нет</p>'}`;
 
@@ -1332,17 +1436,17 @@ function jArrivals(all) {
   const logsVolume = tot(all.flatMap(x => x.items || []), x => x.volume_m3);
   const firewoodVolume = sum(all.filter(x => x.fw), 'volume_m3');
   return all.length ? tots([['Приходов', all.length], ['Лес, м³', fmt(logsVolume, 2)], ['Дрова, м³', fmt(firewoodVolume, 2)]]) + byDay(all, x => x.arrival_date, x => {
-    const it = groupArrivalLogs(x.items || []), sup = D.con[x.supplier_id] || 'Поставщик №' + x.supplier_id, car = D.con[x.carrier_id] || '№' + x.carrier_id;
-    const sub = `${sup}, машина ${x.truck_number}`, carrier = car !== sup ? ['Перевозчик: ' + car] : [];
-    if (x.fw) return journalCard('fwarr', x, `Дрова №${x.id}`, sub, `${fmt(x.volume_m3, 3)} м³`, 'берёза', carrier);
-    return journalCard('arrival', x, `Поступление №${x.id}`, sub, `${fmt(sum(it, 'volume_m3'), 3)} м³`, `${fmt(sum(it, 'count'), 0)} шт`,
+    const it = groupArrivalLogs(x.items || []), sup = D.con[x.supplier_id] || 'Поставщик не указан', car = D.con[x.carrier_id];
+    const sub = `${sup}, машина ${x.truck_number}`, carrier = car && car !== sup ? ['Перевозчик: ' + car] : [];
+    if (x.fw) return journalCard('fwarr', x, `Дрова №${x.batch_number}`, sub, `${fmt(x.volume_m3, 3)} м³`, 'берёза', carrier);
+    return journalCard('arrival', x, `Поступление №${x.batch_number}`, sub, `${fmt(sum(it, 'volume_m3'), 3)} м³`, `${fmt(sum(it, 'count'), 0)} шт`,
       [...carrier, ...it.map(i => `${i.species} Ø${i.diameter_mm} × ${lenM(i.length_mm)} — ${fmt(i.count, 0)} шт (${fmt(i.volume_m3, 3)} м³)`)]);
   }) : none('Поступлений пока нет');
 }
 function jProduction(ops) {
   return ops.length ? tots([['Распилов', ops.length], ['Сырья, м³', fmt(tot(ops.flatMap(x => x.logs || []), x => x.volume_m3), 2)], ['Досок, м³', fmt(tot(ops.flatMap(x => x.boards || []), x => x.volume_m3), 2)]]) + byDay(ops, x => x.date, x => {
     const inp = sum(x.logs || [], 'volume_m3'), out = sum(x.boards || [], 'volume_m3');
-    return journalCard('sawing', x, `Распил №${x.id}`, x.worker_name || (x.worker_id ? `Сотрудник №${x.worker_id}` : 'Сотрудник не указан'),
+    return journalCard('sawing', x, `Распил №${x.batch_number}`, x.worker_name || 'Сотрудник не указан',
       `${fmt(out, 3)} м³`, `выход ${inp ? fmt(out / inp * 100, 0) : 0}%`,
       [`Сырья ушло ${fmt(inp, 3)} м³`, ...(x.boards || []).map(b => `${b.height_mm}×${b.width_mm}, ${lenM(b.length_mm)}, ${b.species}${b.grade ? ', сорт ' + b.grade : ''}: ${fmt(b.count, 0)} шт`)]);
   }) : none('Распилов пока нет');
@@ -1350,18 +1454,18 @@ function jProduction(ops) {
 function jSales(sales) {
   const nm = i => {
     const b = i.height_mm ? i : D.boards.find(y => y.id === i.board_id);
-    if (!b) return 'Позиция №' + i.board_id;
+    if (!b) return i.position_number ? 'Позиция №' + i.position_number : 'Доски';
     return [b.species, boardTitle(b), lenM(b.length_mm), b.grade && 'сорт ' + b.grade].filter(Boolean).join(' · ');
   };
-  return sales.length ? tots([['Продаж', sales.length], ['Объём, м³', fmt(sum(sales, 'total_volume'), 2)], ['Сумма, ₽', fmtR(sum(sales, 'total_price'))]]) + byDay(sales, x => x.created_at, x => journalCard('sale', x, `Продажа №${x.id}`,
-    [D.con[x.contractor_id] || 'Клиент №' + x.contractor_id, x.truck_number && 'машина ' + x.truck_number, x.order_number && 'заказ №' + x.order_number].filter(Boolean).join(', '), `${fmt(x.total_price, 2)} ₽`, `${fmt(x.total_volume, 3)} м³`,
+  return sales.length ? tots([['Продаж', sales.length], ['Объём, м³', fmt(sum(sales, 'total_volume'), 2)], ['Сумма, ₽', fmtR(sum(sales, 'total_price'))]]) + byDay(sales, x => x.created_at, x => journalCard('sale', x, `Продажа №${x.sale_number}`,
+    [D.con[x.contractor_id] || 'Клиент не указан', x.truck_number && 'машина ' + x.truck_number, x.order_number && 'заказ №' + x.order_number].filter(Boolean).join(', '), `${fmt(x.total_price, 2)} ₽`, `${fmt(x.total_volume, 3)} м³`,
     [...(x.items || []).map(i => `${nm(i)}: ${fmt(i.count, 0)} шт, ${fmt(i.volume_m3, 3)} м³`), ...(+x.delivery_price > 0 ? ['Доставка ' + fmt(x.delivery_price, 2) + ' ₽'] : []), ...(+x.extra_price > 0 ? ['Услуги ' + fmt(x.extra_price, 2) + ' ₽'] : [])])
   ) : none('Продаж пока нет');
 }
 function vJournal() {
   const sg = jSegs(), v = $('#view');
   if (!sg.some(x => x[0] === S.jt)) S.jt = sg[0][0];
-  v.innerHTML = `<div class="filterbar"><div class="srch">${ic('search')}<input id="jq" aria-label="Поиск в журнале" placeholder="Контрагент, машина, операция" value="${esc(S.jq || '')}"></div>${sg.length > 1 ? `<div class="seg">${sg.map(([k, l]) => `<button class="${S.jt === k ? 'on' : ''}" data-a="jt" data-v="${k}">${l}</button>`).join('')}</div>` : ''}</div>
+  v.innerHTML = `<div class="filterbar"><div class="srch">${ic('search')}<input id="jq" aria-label="Поиск в журнале" placeholder="Номер, контрагент, машина" value="${esc(S.jq || '')}"></div>${sg.length > 1 ? `<div class="seg">${sg.map(([k, l]) => `<button class="${S.jt === k ? 'on' : ''}" data-a="jt" data-v="${k}">${l}</button>`).join('')}</div>` : ''}</div>
     <div id="jl"></div><p id="jempty" class="empty" role="status" hidden>По запросу ничего не найдено</p>
     <button type="button" id="jmore" class="btn ghost" data-a="jmore" hidden>Показать ещё</button>`;
   setAct('journal');
@@ -1408,7 +1512,7 @@ function compareArrivals(a, b) {
 
 async function nextJournalRows(streams, {q, controller}) {
   const rows = [];
-  const search = q ? '&q=' + encodeURIComponent(q) : '';
+  const search = q ? '&q=' + encodeURIComponent(q.replace(/^№\s*(?=\d)/, '')) : '';
   while (rows.length < journalPageSize) {
     const empty = streams.filter(stream => !stream.buffer.length && stream.hasMore);
     // Перед выбором следующей строки нужен первый элемент каждого потока.
@@ -1479,7 +1583,7 @@ const skey = x => {
   if (k === undefined) {
     k = [x.species, x.grade && 'сорт ' + x.grade,
          x.height_mm != null ? `доска ${x.height_mm}×${x.width_mm} ${x.length_mm}` : `бревно ø${x.diameter_mm} ${x.length_mm}`,
-         x.arrival_id != null ? 'партия ' + x.arrival_id : ''].filter(Boolean).join(' ').toLowerCase();
+         x.position_number && 'позиция №' + x.position_number, x.batch_number && 'партия №' + x.batch_number].filter(Boolean).join(' ').toLowerCase();
     KEYS.set(x, k);
   }
   return k;
@@ -1487,7 +1591,7 @@ const skey = x => {
 let DEB;
 const boardGroupKey = x => JSON.stringify([x.species,x.height_mm,x.width_mm,x.length_mm,x.grade]);
 const logGroupKey = x => JSON.stringify([x.arrival_id, x.species, x.length_mm]);
-const logGroupTitle = x => `Партия №${x.arrival_id} · ${x.species || 'Порода не указана'} · ${lenM(x.length_mm)}`;
+const logGroupTitle = x => `Партия №${x.batch_number} · ${x.species || 'Порода не указана'} · ${lenM(x.length_mm)}`;
 function groupLogs(items = D.logs) {
   const groups = new Map();
   for (const item of items) {
@@ -1516,23 +1620,23 @@ function diameterRange(diameters) {
 function stockList() {
   if (S.wt === 'firewood') {
     const f = D.fw || {raw_m3: 0};
-    $('#ssum').innerHTML = tots([['Сырьё, м³', fmt(f.raw_m3, 2)], ['Колотые, м³', fmt(f.split_m3||0,2)], ['Чурбаки, м³', fmt(f.round_m3||0,2)]]);
+    $('#ssum').innerHTML = tots([['Колотые, м³', fmt(f.split_m3||0,2)], ['Чурбаки, м³', fmt(f.round_m3||0,2)]]);
     const q = S.wq.trim().toLowerCase().replaceAll('ё', 'е');
     const rows = [
-      ['Сырьё', 'Приходы дров общим объёмом', f.raw_m3],
       ...Object.entries(FW_NAMES).map(([kind, label]) => [label, 'Готовые дрова', f[kind + '_m3'] || 0])
     ].filter(([label, detail]) => `береза дрова ${label.toLowerCase()} ${detail.toLowerCase()}`.replaceAll('ё', 'е').includes(q))
       .map(([label, detail, volume]) => li(label, detail, `${fmt(volume, 3)} м³`, '', {})).join('');
-    $('#sl').innerHTML = grp('Берёза · Дрова', '', rows || none('Ничего не найдено', 'Измените запрос')) + `
+    $('#sl').innerHTML = grp('Готовые дрова · Берёза', '', rows || none('Ничего не найдено', 'Измените запрос')) + `
       <div class="firewood-actions">
         ${S.role === 'manager' || S.role === 'worker' ? '<button class="btn" data-a="mk" data-v="fwproc">Напилили / Накололи</button>' : ''}
         <button class="btn ghost" data-a="fwhistory">История переработки</button>
         ${S.role === 'manager' ? '<button class="btn ghost" data-a="mk" data-v="fwsettings">Коэффициенты</button>' : ''}
         ${canSuper() ? '<button class="btn ghost" data-a="fwstockedit">Скорректировать остатки</button>' : ''}
+        ${S.role === 'manager' ? '<button class="btn ghost" data-a="go" data-v="adjlog">Журнал корректировок склада</button>' : ''}
       </div>`;
     return;
   }
-  const t = S.wt, q = S.wq.toLowerCase().replace(/(\d)\s*[*xх]\s*(\d)/g, '$1×$2');
+  const t = S.wt, q = S.wq.trim().toLowerCase().replace(/(партия|позиция)\s+№?\s*(\d)/g, '$1 №$2').replace(/№\s+/g,'№').replace(/(\d)\s*[*xх]\s*(\d)/g, '$1×$2');
   let list = (t === 'boards' ? D.boards : D.logs).filter(x => (!S.wsp || (x.species || '—') === S.wsp) && (!q || skey(x).includes(q))).sort((a, b) => b.volume_m3 - a.volume_m3);
   if (t === 'logs') {
     list = [...groupLogs(list).values()].sort((a, b) => b.volume_m3 - a.volume_m3);
@@ -1545,23 +1649,26 @@ function stockList() {
     });
     list=[...groups.values()].sort((a,b)=>b.volume_m3-a.volume_m3);
   }
-  $('#ssum').innerHTML = tots([['Позиций', fmt(list.length, 0)], ['Штук', fmt(sum(list, 'count'), 0)], ['Объём, м³', fmt(sum(list, 'volume_m3'), 2)]]);
+  const showRaw = t === 'logs' && (!S.wsp || S.wsp.toLowerCase().replaceAll('ё','е') === 'береза') &&
+    'береза сырье для дров дрова'.includes(q.trim().replaceAll('ё','е'));
+  $('#ssum').innerHTML = tots([[t === 'logs' ? 'Партии брёвен' : 'Позиций', fmt(list.length, 0)], [t === 'logs' ? 'Брёвна, шт' : 'Штук', fmt(sum(list, 'count'), 0)], [t === 'logs' ? 'Брёвна, м³' : 'Объём, м³', fmt(sum(list, 'volume_m3'), 2)]]);
   const g = Object.create(null); list.forEach(x => (g[x.species || '—'] = g[x.species || '—'] || []).push(x));
   const row = x => {
     const volume = fmt(x.volume_m3, 3) + ' м³', count = fmt(x.count, 0) + ' шт';
     if (t === 'logs') {
       const diameters = logDiameters(x.items);
-      return li(`Партия №${esc(x.arrival_id)} · ${lenM(x.length_mm)}`, `${diameterRange(diameters)} мм · ${diameters.length} диам.`,
+      return li(`Партия №${esc(x.batch_number)} · ${lenM(x.length_mm)}`, `${diameterRange(diameters)} мм · ${diameters.length} диам.`,
         volume, count, {a: 'loggroup', d: logGroupKey(x)});
     }
     const low = (+x.count || 0) <= LOW_STOCK_PCS, d = sdate(x.created_at || x.updated_at);
-    const batch = x.batches.length > 1 ? x.batches.length + ' ' + pl(x.batches.length, ['партия','партии','партий']) : 'Позиция №' + x.id;
+    const batch = x.batches.length > 1 ? x.batches.length + ' ' + pl(x.batches.length, ['партия','партии','партий']) : 'Позиция №' + x.position_number;
     return li(esc(boardTitle(x)), esc([lenM(x.length_mm), x.grade ? 'сорт ' + x.grade : '', batch, d].filter(Boolean).join(' · ')),
       volume, count, {a: x.batches.length > 1 ? 'boardgroup' : 'item', d: x.batches.length > 1 ? boardGroupKey(x) : 'boards:' + x.id, lines: low ? lowTag('Мало на складе') : ''});
   };
-  $('#sl').innerHTML = list.length ? Object.entries(g).sort((a, b) => sum(b[1], 'volume_m3') - sum(a[1], 'volume_m3')).map(([n, a]) =>
+  const raw = showRaw ? grp('Сырьё для дров', '', li('Берёза', 'В переработку', fmt(D.fw.raw_m3,3)+' м³', '', {})) : '';
+  $('#sl').innerHTML = raw + (list.length ? Object.entries(g).sort((a, b) => sum(b[1], 'volume_m3') - sum(a[1], 'volume_m3')).map(([n, a]) =>
     grp(esc(n), fmt(sum(a, 'volume_m3'), 2) + ' м³', a.map(row).join(''))).join('')
-    : none('Ничего не найдено', 'Измените запрос или фильтр');
+    : raw ? '' : none('Ничего не найдено', 'Измените запрос или фильтр'));
 }
 
 /* ---------- заказы ---------- */
@@ -1575,17 +1682,17 @@ async function vOrders(fetchNew = true) {
   orderList();
 }
 function debtList() {
-  const q = S.oq.toLowerCase(), by = {};
+  const q = S.oq.trim().toLowerCase().replace(/^№\s*(?=\d)/, ''), by = {};
   D.debts.forEach(d => { (by[d.contractor_id] = by[d.contractor_id] || []).push(d); });
-  const rows = Object.entries(by).map(([id, a]) => ({id, name: D.con[id] || 'Клиент №' + id, n: a.length, due: tot(a, x => x.due)}))
-    .filter(r => !q || r.name.toLowerCase().includes(q)).sort((a, b) => b.due - a.due);
+  const rows = Object.entries(by).map(([id, a]) => ({id, name: D.con[id] || 'Клиент не указан', n: a.length, due: tot(a, x => x.due)}))
+    .filter(r => !q || r.name.toLowerCase().includes(q) || by[r.id].some(d => String(onum(d)).includes(q))).sort((a, b) => b.due - a.due);
   $('#osum').innerHTML = rows.length ? tots([['Должников', fmt(rows.length, 0)], ['Заказов', fmt(tot(rows,r=>r.n),0)], ['Долг, ₽', fmtR(tot(rows, r => r.due))]]) : '';
   $('#ol').innerHTML = rows.length ? rows.map(r => li(esc(r.name), `${r.n} ${pl(r.n, ['заказ', 'заказа', 'заказов'])}`, `${fmt(r.due, 0)} ₽`, '', {a: 'debtc', d: r.id})).join('') : none('Долгов нет', 'Все завершённые заказы оплачены');
 }
 function orderList() {
   if(S.of==='debt'){ $('#donefilters').innerHTML='';debtList();return; }
   $('#donefilters').innerHTML=S.of==='done'?`<div class="chips">${[['all','Все завершённые'],['due','С долгом'],['paid','Оплаченные']].map(([k,l])=>`<button class="chip ${(S.donefilter||'all')===k?'on':''}" data-a="donefilter" data-v="${k}">${l}</button>`).join('')}</div>`:'';
-  const q=S.oq.toLowerCase();
+  const q=S.oq.trim().toLowerCase().replace(/^№\s*(?=\d)/, '');
   const l=D.orders.filter(o=>(S.of==='all'||(S.of==='open')===isOpen(o))&&(!q||`${onum(o)} ${D.con[o.contractor_id]||''}`.toLowerCase().includes(q))&&(S.of!=='done'||!S.donefilter||S.donefilter==='all'||(S.donefilter==='due'?o.status==='completed'&&oDue(o)>.005:o.status==='completed'&&oDue(o)<=.005))).sort((a,b)=>(new Date(b.created_at)-new Date(a.created_at))||b.id-a.id);
   $('#osum').innerHTML=tots([['Заказов',l.length],['Активных',l.filter(isOpen).length],['Сумма, ₽',fmtR(tot(l,osum))]]);
   const section=(title,rows)=>rows.length?grp(title,fmtR(tot(rows,osum))+' ₽',rows.map(oRow).join('')):'';
@@ -1640,7 +1747,7 @@ async function vStats() {
   loadStats();
 }
 const dchip = (c, p) => { if (!(p > 0)) return ''; const x = (c - p) / p * 100, z = Math.abs(x) < 0.5; return `<span class="dc ${z ? '' : x > 0 ? 'up' : 'dn'}">${x >= 0 ? '+' : '−'}${fmt(Math.abs(x), 0)}%</span>`; };
-const cmpRow = (l,c,p,mx) => `<div class="stat-row"><div class="stat-row-head"><b>${l}</b><strong>${fmt(c,2)} м³</strong></div><div class="stat-row-meta"><span class="mut">${p==null ? 'Нет данных за прошлый период' : 'Было '+fmt(p,2)+' м³'}</span>${p==null ? '' : p>0 ? dchip(c,p) : '<span class="dc">'+(c>0?'Новый объём':'0%')+'</span>'}</div><div class="bar"><i style="--w:${c/mx*100}%"></i></div></div>`;
+const cmpRow = (l,c,p,mx) => `<div class="stat-row"><div class="stat-row-head"><b>${l}</b><strong>${fmt(c,2)} м³</strong></div><div class="stat-row-meta"><span class="mut">${p==null ? 'Нет данных за прошлый период' : 'Было '+fmt(p,2)+' м³'}</span>${p==null ? '' : p>0 ? dchip(c,p) : '<span class="dc">'+(c>0?'Новый объём':'0%')+'</span>'}</div><div class="bar"><i style="--w:${c/mx*100}%"></i></div></div>`;
 let statsRequest = 0;
 async function loadStats() {
   const box=$('#sr'); if(!box)return;
@@ -1658,23 +1765,24 @@ async function loadStats() {
     const [yieldLabel, yieldColor] = yieldPct == null ? ['', 't2'] : yieldPct >= 60 ? ['Отлично', 'ok'] : yieldPct >= 50 ? ['Норма', 'warn'] : ['Низкий выход', 'err'];
     const PR=g(pd,'total_sales_amount'),PA=g(pd,'total_logs_arrived_volume'),PW=g(pd,'total_logs_sawed_volume'),PV=g(pd,'total_sales_volume');
     const mx=Math.max(A,W,V,.0001);
-    const row=(l,v)=>`<div class="dl"><span>${l}</span><b>${fmt(v,2)} м³</b></div>`;
-    const firewood=stock ? row('Пришло берёзы',d.firewood_arrived_volume)+row('Получено колотых',d.firewood_split_produced_volume)+
-      row('Получено чурбаков',d.firewood_round_produced_volume)+row('Списано сырья в переработку',d.firewood_raw_consumed_volume)+
-      '<h3 class="section-label">Остатки сейчас</h3>'+row('Сырьё',stock.raw_m3)+row('Колотые',stock.split_m3)+row('Чурбаки',stock.round_m3) :
+    const row=(l,v)=>`<div class="dl"><span>${l}</span><b>${v == null ? "—" : fmt(v,2)+" м³"}</b></div>`;
+    const firewood= row('Пришло берёзы',d.firewood_arrived_volume)+row('Получено колотых',d.firewood_split_produced_volume)+
+      row('Получено чурбаков',d.firewood_round_produced_volume)+row('Списано сырья в переработку',d.firewood_raw_consumed_volume);
+    const balances=stock ? row('Сырьё для дров',stock.raw_m3)+row('Колотые',stock.split_m3)+row('Чурбаки',stock.round_m3) :
       '<p class="mut">Не удалось загрузить данные по дровам.</p>';
-    box.innerHTML=`<section class="rev"><p class="lbl">Выручка за период</p><div class="big">${fmt(R,0)} ₽</div><div class="rv-d">${pd ? dchip(R,PR)+'<span class="mut">Было '+fmt(PR,0)+' ₽</span>' : '<span class="mut">Прошлый период недоступен</span>'}</div></section>
+    box.innerHTML=`<section class="rev"><p class="lbl">Выручка за период</p><div class="big">${fmt(R,0)} ₽</div><div class="rv-d">${pd ? dchip(R,PR)+'<span class="mut">Было '+fmt(PR,0)+' ₽</span>' : '<span class="mut">Прошлый период недоступен</span>'}</div></section>
     ${tots([['Продано, м³',fmt(V,2)],['Пришло сырья, м³',fmt(A,2)],['Распилено, м³',fmt(W,2)]])}
-    <section class="workspace-card stats-production"><h2>Динамика и КПД производства</h2>
+    <section class="workspace-card stats-production"><h2>Приход, распил и продажи</h2>
     ${cmpRow('Пришло сырья',A,PA,mx)}${cmpRow('Распилено',W,PW,mx)}${cmpRow('Продано',V,PV,mx)}
     <div class="efficiency"><div><span>Распилено от прихода</span><b>${A?fmt(W/A*100,0)+'%':'—'}</b></div><div><span>Продано от распила</span><b>${W?fmt(V/W*100,0)+'%':'—'}</b></div></div></section>
     <section class="workspace-card stats-production"><h2>Выход пиломатериала и потери</h2>
       <div class="dl"><span>Распилено сырья</span><b>${fmt(W,3)} м³</b></div>
       <div class="dl"><span>Получено досок</span><b>${produced == null ? '—' : fmt(produced,3)+' м³'}</b></div>
-      <div class="dl"><span>Средний выход годной доски</span><b style="color:var(--${yieldColor})">${yieldPct == null ? '—' : fmt(yieldPct,1)+'% · '+yieldLabel}</b></div>
-      <div class="dl"><span>Потери (опилки, горбыль, усушка)</span><b>${yieldPct == null ? '—' : fmt(W-produced,3)+' м³ · '+fmt(100-yieldPct,1)+'%'}</b></div>
+      <div class="dl"><span>Выход годной доски</span><b style="color:var(--${yieldColor})">${yieldPct == null ? '—' : fmt(yieldPct,1)+'% <small>'+yieldLabel+'</small>'}</b></div>
+      <div class="dl"><span>Потери (опилки, горбыль, усушка)</span><b>${yieldPct == null ? '—' : fmt(W-produced,3)+' м³ <small>'+fmt(100-yieldPct,1)+'%</small>'}</b></div>
     </section>
-    <section class="workspace-card stats-firewood"><h2>Сводка по дровам за период</h2><div id="fw-report">${firewood}</div></section>`;
+    <section class="workspace-card stats-firewood"><h2>Дрова за период</h2><div id="fw-report">${firewood}</div></section>
+    <section class="workspace-card stats-firewood"><h2>Остатки дров сейчас</h2><div>${balances}</div></section>`;
   } catch(e) { if(e!==staleRequest&&request===statsRequest&&box.isConnected)box.innerHTML=none('Не удалось загрузить отчёт',esc(e.message)); }
 }
 
@@ -1694,14 +1802,49 @@ function vProfile() {
 }
 /* ---------- корректировки склада (только руководитель) ---------- */
 const ADJ = {defect: 'Брак', loss: 'Потеря, недостача', own_use: 'Использовано на свои нужды', surplus: 'Излишек (нашли)', other: 'Другое'};
-async function vAdjLog() {
-  const v = $('#view'); v.innerHTML = sk(4);
-  const list = await safe('/stock/adjustments');
-  if (S.cur !== 'adjlog') return;
-  if (!list) { v.innerHTML = fail('Не удалось загрузить журнал', 'adjlog'); return; }
-  v.innerHTML = list.length ? grp('Корректировки', list.length, list.map(a => li(esc(a.item_label), esc([ADJ[a.reason] || a.reason, a.note].filter(Boolean).join(' · ')),
-    `${a.delta_count > 0 ? '+' : '−'}${fmt(Math.abs(a.delta_count), 0)} шт`, esc([sdate(a.created_at), fmt(Math.abs(a.delta_volume), 3) + ' м³', a.user_name].filter(Boolean).join(' · ')), {})).join(''))
-    : none('Корректировок пока не было', 'Списание и излишки появятся здесь');
+const adjDate = new Intl.DateTimeFormat('ru-RU', {dateStyle:'short', timeStyle:'short'});
+function adjustmentCard(a) {
+  const wood = a.kind.startsWith('firewood_'), precision = a.kind === 'firewood_raw' ? 7 : 3;
+  const role = a.user_role === 'super_admin' ? 'Супер-администратор' : ROLE[a.user_role] || 'Роль не сохранена';
+  const reason = wood ? a.reason : [a.reason === 'other' ? '' : ADJ[a.reason] || a.reason, a.note].filter(Boolean).join(' · ');
+  const delta = (n, d, unit) => `<b class="${n < 0 ? 'adjust-minus' : n > 0 ? 'adjust-plus' : ''}">${n < 0 ? '−' : n > 0 ? '+' : ''}${fmt(Math.abs(n),d)} ${unit}</b>`;
+  const balance = (label, count, volume) => volume == null ? '' :
+    `<div class="adjust-change">${label}${count == null ? '' : `<span>${fmt(count,0)} шт</span>·`}<span>${fmt(volume,precision)} м³</span></div>`;
+  const changes = [a.delta_count, a.delta_volume].filter(Boolean);
+  const action = !changes.length ? 'Корректировка' : changes.every(n => n < 0) ? 'Списание' :
+    changes.every(n => n > 0) ? 'Добавление' : 'Корректировка';
+  return `<article class="adjustment">
+    <strong>${esc(a.item_label)}</strong>
+    <div class="adjust-delta"><span>${action}</span>${wood ? '' : delta(a.delta_count,0,'шт')}${delta(a.delta_volume,precision,'м³')}</div>
+    ${a.before_volume == null ? '' : `<div>${balance('Было',a.before_count,a.before_volume)}${balance('Стало',a.after_count,a.after_volume)}</div>`}
+    <div><span class="mut">Причина</span> · ${esc(reason || 'Не указана')}</div>
+    <div class="adjust-meta"><div><b>${esc(a.user_name || 'Автор неизвестен')}</b>${esc(role)}</div>
+      <time datetime="${esc(a.created_at)}">${esc(adjDate.format(new Date(a.created_at)))}</time></div>
+  </article>`;
+}
+let adjustmentRequest;
+function vAdjLog() {
+  $('#view').innerHTML = `<div id="adjustments">${sk(4)}</div>
+    <button id="adjust-more" class="btn ghost" data-a="adjmore" hidden>Показать ещё</button>`;
+  return loadAdjustments();
+}
+async function loadAdjustments() {
+  const box = $('#adjustments'), more = $('#adjust-more');
+  if (!box || more.disabled) return;
+  const offset = box.querySelectorAll('.adjustment').length, limit = 50;
+  const controller = adjustmentRequest = new AbortController();
+  more.disabled = true;
+  try {
+    const page = await api(`/stock/adjustments?limit=${limit + 1}&offset=${offset}`, {signal: controller.signal});
+    if (!box.isConnected || controller.signal.aborted) return;
+    if (!offset) box.innerHTML = page.length ? '' : none('Корректировок пока не было', 'Списания и излишки появятся здесь');
+    box.insertAdjacentHTML('beforeend', page.slice(0,limit).map(adjustmentCard).join(''));
+    more.hidden = page.length <= limit;
+  } catch (e) {
+    if (e === staleRequest || !box.isConnected) return;
+    if (!offset) box.innerHTML = fail('Не удалось загрузить журнал', 'adjlog');
+    else reportError(e);
+  } finally { more.disabled = false; }
 }
 
 /* ---------- контрагенты ---------- */
@@ -2000,12 +2143,25 @@ const SIZES = ['25×100', '40×100', '50×100', '50×150', '50×200', '100×100'
 const SRC = {
   con: () => Object.entries(D.con),
   sup: () => conOpts('is_supplier'), car: () => conOpts('is_carrier'), cli: () => conOpts('is_client'),
-  boards: () => D.boards.map(b => [b.id, `№${b.id} · ${boardLabel(b)} · ${b.count} шт`]),
+  boards: () => D.boards.map(b => [b.id, `№${b.position_number} · ${boardLabel(b)} · ${b.count} шт`]),
   logs: () => [...groupLogs()].filter(([, g]) => g.volume_m3 > 0).map(([key, g]) => [key,
     `${logGroupTitle(g)} (остаток ${fmt(g.volume_m3, 2)} м³ · ${fmt(g.count, 0)} шт · ${diameterRange(logDiameters(g.items))})`])
 };
 const pwBytes = x => new TextEncoder().encode(x || '').length;
 const FW_NAMES = {split: 'Колотые', round: 'Чурбаки (пиленые)'};
+
+// Набор символов накладной должен совпадать с internal/domain/pdf_text.go.
+const PDF_TEXT_ERROR = 'Эмодзи и спецсимволы запрещены, чтобы корректно формировалась PDF-накладная';
+const invalidPDFText = /[^\r\n\x20-\x7E\xA0-\xA8\xAA-\xAC\u00AF-\u024F\u0400-\u0481\u048A-\u0525\u1E00-\u1EFB\u2010-\u2015\u2018-\u201A\u201C-\u201E\u2022\u2026\u202F\u2030\u2039\u203A\u20AC\u20BD\u2116\u2212]/;
+const hasInvalidPDFText = value => invalidPDFText.test(value || '');
+const pdfField = el => el.matches('#oq, #cq, #cn, #quickcon-name, #edit-species, #edit-grade, input[data-k="species"]') ||
+  (FK === 'order' && el.matches('input[data-k]'));
+function checkPDFField(el) {
+  if (!hasInvalidPDFText(el.value)) return true;
+  el.focus();
+  toast(PDF_TEXT_ERROR, 'err');
+  return false;
+}
 
 // ГОСТ 2708-75, таблица 1. Столбцы: 120, 140, …, 520 мм по верхнему торцу.
 // https://meganorm.ru/Data2/1/4294852/4294852358.htm
@@ -2079,15 +2235,17 @@ function orderDraft(v) {
   const boards = new Map(D.boards.map(b => [String(b.id), b]));
   const requested = new Map();
   let volume = 0, total = rounded(v.delivery, 100) + rounded(v.extra, 100), error = '';
+  if (hasInvalidPDFText(v.notes) || hasInvalidPDFText(D.con[v.con])) error = PDF_TEXT_ERROR;
   for (const row of v.rows) {
     if (!Number.isFinite(row.price) || row.price < 0) error ||= 'Укажите неотрицательную цену каждой позиции';
     let lineVolume = 0, key, label, available, amount, unit;
     if (row.type === 'board') {
       const board = boards.get(row.board);
       if (!board) { error ||= 'Выберите доску со склада'; continue; }
+      if (hasInvalidPDFText(board.species) || hasInvalidPDFText(board.grade)) error = PDF_TEXT_ERROR;
       if (!positiveInt(row.cnt)) { error ||= 'Укажите целое количество досок больше нуля'; continue; }
       key = 'board:' + row.board;
-      label = `№${board.id} · ${boardLabel(board)}`;
+      label = `№${board.position_number} · ${boardLabel(board)}`;
       available = board.count;
       amount = row.cnt;
       unit = 'шт';
@@ -2223,7 +2381,7 @@ FORMS.fwsettings = {
 };
 async function fwHistory(offset=0){
  try { const rows=await api('/firewood/processing?limit=50&offset='+offset);
- sheet('<h2>Переработка дров</h2>'+rows.map(p=>`<div class="dl"><div><b>${esc(FW_NAMES[p.kind])}: ${fmt(p.volume_m3,3)} м³</b><p>${esc(p.date)} · ${esc(p.performer)}</p><p>Сырьё: ${fmt(p.raw_m3,4)} м³ · коэффициент ${p.coefficient}</p><p>${esc(p.comment)}</p></div>${S.role==='manager'?`<button class="lnk" data-a="fwdelete" data-v="${p.id}">Удалить</button>`:''}</div>`).join('')+`${offset?`<button class="btn ghost" data-a="fwhistory" data-v="${Math.max(0,offset-50)}">Назад</button>`:''}${rows.length===50?`<button class="btn ghost" data-a="fwhistory" data-v="${offset+50}">Далее</button>`:''}`);
+ sheet('<h2>Переработка дров</h2>'+rows.map(p=>`<div class="dl"><div><b>№${esc(p.batch_number)} · ${esc(FW_NAMES[p.kind])} · ${fmt(p.volume_m3,3)} м³</b><p>${esc(p.date)} · ${esc(p.performer)}</p><p>Сырьё: ${fmt(p.raw_m3,4)} м³ · коэффициент ${p.coefficient}</p><p>${esc(p.comment)}</p></div>${S.role==='manager'?`<button class="lnk" data-a="fwdelete" data-v="${p.id}" data-number="${esc(p.batch_number)}">Удалить</button>`:''}</div>`).join('')+`${offset?`<button class="btn ghost" data-a="fwhistory" data-v="${Math.max(0,offset-50)}">Назад</button>`:''}${rows.length===50?`<button class="btn ghost" data-a="fwhistory" data-v="${offset+50}">Далее</button>`:''}`);
  }catch(e){ if (e === staleRequest) return;toast(e.message,'err')}
 }
 let FK = null, formParams = {}, rowSerial = 0;
@@ -2231,8 +2389,7 @@ const fe = (k, scope = document) => $(`input[data-k="${k}"],select[data-k="${k}"
 const fval = (f, x) => (f.m && MEM[f.k] != null) ? MEM[f.k] : (x ?? f.v ?? '');
 function fld(f, id = '') {
   let c;
-  const quick = Object.hasOwn(CONTRACTOR_TYPES, f.src);
-  if (quick && !id) id = 'form-' + f.k;
+  if (Object.hasOwn(CONTRACTOR_TYPES, f.src) && !id) id = 'form-' + f.k;
   const attr = id ? ` id="${id}"` : '';
   if (f.t === 'sel') c = `<div class="sel"><select${attr} data-k="${f.k}">${(f.o || []).map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
   else if (f.t === 'num') c = `<div class="num"><button type="button" class="rip" data-a="st" data-k="${f.k}" data-v="-1" aria-label="Меньше">${ic('minus')}</button><input${attr} data-k="${f.k}" inputmode="decimal" value="${esc(fval(f))}"><button type="button" class="rip" data-a="st" data-k="${f.k}" data-v="1" aria-label="Больше">${ic('plus')}</button></div>`;
@@ -2241,8 +2398,7 @@ function fld(f, id = '') {
   else c = '';
   const ch = f.c ? `<div class="chips">${f.c.map(x => `<button type="button" class="chip rip" data-a="${f.t === 'pre' ? 'size' : 'chip'}" data-k="${f.k}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '';
   const label = `<label${id ? ` for="${id}"` : ''}>${f.l}</label>`;
-  const heading = quick ? `<div class="quickcon-label">${label}<button type="button" class="lnk quickcon-trigger" data-a="quickcon" data-k="${f.k}" aria-label="Новый контрагент: ${f.l}" aria-expanded="false" disabled>+ Новый</button></div>` : label;
-  return `${f.h ? `<h3 class="fs">${f.h}</h3>` : ''}<div class="fld${f.half ? ' half' : ''}">${heading}${c}${ch}</div>`;
+  return `${f.h ? `<h3 class="fs">${f.h}</h3>` : ''}<div class="fld${f.half ? ' half' : ''}">${label}${c}${ch}</div>`;
 }
 function readFields(fields, scope = document, strict = false) {
   const v = {};
@@ -2295,6 +2451,7 @@ async function saveQuickContractor(form) {
   const submit = $('button[type="submit"]', form);
   if (!type || submit.disabled) return;
   const input = $('#quickcon-name', form);
+  if (!checkPDFField(input)) return;
   const name = input.value.trim().replace(/\s+/g, ' ');
   if ([...name].length < 2) { input.focus(); toast('Название: от 2 символов', 'err'); return; }
   const mainSubmit = $('#ok');
@@ -2444,6 +2601,8 @@ function syncLog() {
   $('#sawing-stock').textContent = group ? `В партии ${fmt(group.volume_m3, 3)} м³ · ${fmt(group.count, 0)} шт` : '';
 }
 async function submitForm() {
+  // Проверяем исходные значения до trim и преобразования чисел, в том числе при автозаполнении.
+  if (!$$('input[data-k], #quickcon-name', $('#formbody') || $('#view')).filter(pdfField).every(checkPDFField)) return;
   const kind = FK, F = FORMS[kind], v = vals(), e = F.req(v);
   if (e) { notify('error'); toast(e, 'err'); return; }
   const sawingBody = kind === 'sawing' ? F.body(v) : null;
@@ -2477,6 +2636,8 @@ function stockEditor(key, title, item, fields) {
     <div class="fgrid">${fields.map(([name, label, mode, optional]) =>
       `<div class="fld half"><label for="edit-${name}">${label}</label>
         <input id="edit-${name}" data-stock-field="${name}" inputmode="${mode}" value="${esc(item[name] ?? '')}" ${optional ? '' : 'required'} autocomplete="off"></div>`).join('')}</div>
+    <div class="fld"><label for="edit-reason">Причина корректировки</label>
+      <input id="edit-reason" data-stock-field="reason" inputmode="text" required maxlength="300" autocomplete="off" placeholder="Например, недостача при пересчёте"></div>
     <button type="submit" class="btn" data-stock-save="${esc(key)}">Сохранить</button>
   </form>`);
 }
@@ -2489,8 +2650,9 @@ const FW_STOCK_EDITOR = [
   ['raw_m3','Сырьё, м³','decimal'], ['split_m3','Колотые, м³','decimal'], ['round_m3','Чурбаки, м³','decimal']
 ];
 const ACT = {
+  adjmore: loadAdjustments,
  fwhistory:v=>fwHistory(+v||0),
- fwdelete:async v=>{if(!await ask('sawing','Удалить переработку?','Сырьё вернётся на склад, готовый объём будет снят.','Удалить'))return;try{await api('/firewood/processing/'+v,{method:'DELETE'});closeSheet();await loadStock();stockList();toast('Операция удалена');}catch(e){ if (e === staleRequest) return;toast(e.message,'err')}},
+ fwdelete:async (v,el)=>{if(!await ask('sawing',`Удалить переработку №${el.dataset.number}?`,'Сырьё вернётся на склад, готовый объём будет снят.','Удалить'))return;try{await api('/firewood/processing/'+v,{method:'DELETE'});closeSheet();await loadStock();stockList();toast('Операция удалена');}catch(e){ if (e === staleRequest) return;toast(e.message,'err')}},
   theme: toggleTheme,
   loginmode: () => {
     const inviteMode = $('#login-form').dataset.invite !== 'true';
@@ -2528,7 +2690,7 @@ const ACT = {
     const o = D.orders.find(x => x.id == v); if (!o) return;
     const positions = (o.items?.length || 0) + (o.firewood_items?.length || 0);
     sheet(`<h3>Заказ №${esc(onum(o))}</h3>
-      <div class="dl"><span class="mut">Клиент</span><b>${esc(D.con[o.contractor_id] || 'Клиент №' + o.contractor_id)}</b></div>
+      <div class="dl"><span class="mut">Клиент</span><b>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</b></div>
       <div class="dl"><span class="mut">Статус</span>${stl(o.status, 1)}</div><div class="order-content">${orderContents({...o,firewood_items:[]}).map(x=>`<span>${esc(x)}</span>`).join('')}</div>
 ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}</span><b>${fmt(p.volume_m3,3)} м³ × ${fmt(p.price,2)} ₽</b></div>`).join('')}
       ${osum(o) > 0 ? `<div class="dl"><span class="mut">Сумма</span><b>${fmt(osum(o), 0)} ₽</b></div><div class="dl"><span class="mut">Оплата</span><b>${esc(payTxt(o) || '—')}</b></div>` : ''}${positions ? `<div class="dl"><span class="mut">Позиций</span><b>${positions}</b></div>` : ''}
@@ -2552,8 +2714,9 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   opdelete: async key => {
     const [kind, id] = key.split(':'), action = ADMIN_DELETE[kind], view = S.cur;
     if (!canSuper() || !action || (kind === 'staff' && id == uid())) return;
+    if (kind !== 'staff' && kind !== 'order' && !journalLinks.has(key)) return;
     const [path, description] = action;
-    if (!await ask('ok', kind === 'staff' ? 'Удалить сотрудника?' : (kind === 'order' ? 'Удалить заказ №' + orderNumberFor(id) : 'Удалить запись №' + id) + '?', description, 'Удалить')) return;
+    if (!await ask('ok', kind === 'staff' ? 'Удалить сотрудника?' : (kind === 'order' ? 'Удалить заказ №' + orderNumberFor(id) : 'Удалить запись «' + journalLinks.get(key).title + '»') + '?', description, 'Удалить')) return;
     try {
       await api(`${path}/${id}`, {method:'DELETE'});
       notify('success'); toast(kind === 'staff' ? 'Сотрудник удалён' : 'Запись удалена');
@@ -2584,7 +2747,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   },
   debtc: v => {
     const a = D.debts.filter(d => d.contractor_id == v);
-    sheet(`<h3>${esc(D.con[v] || 'Клиент №' + v)}</h3><p class="mut">Долг: ${fmt(tot(a, x => x.due), 2)} ₽</p>
+    sheet(`<h3>${esc(D.con[v] || 'Клиент не указан')}</h3><p class="mut">Долг: ${fmt(tot(a, x => x.due), 2)} ₽</p>
       ${a.map(d => li(`Заказ №${esc(onum(d))}`, esc(sdate(d.created_at)), `${fmt(d.due, 0)} ₽`, `из ${fmt(d.total, 0)} ₽`, {a: 'pay', d: d.order_id})).join('')}`);
   },
   pay: async v => {
@@ -2592,7 +2755,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
     await ensureCon();
     const due = Math.max(Math.round((d.total_price - d.paid_amount) * 100) / 100, 0), mgr = S.role === 'manager';
     const hist = (d.payments || []).map(p => li(esc(fmt(p.amount, 2) + ' ₽'), esc(p.note || ''), '', esc(new Date(p.created_at).toLocaleDateString('ru-RU', {day: 'numeric', month: 'short', year: 'numeric'})), mgr ? {a: 'payx', d: p.id + ':' + v} : {})).join('');
-    sheet(`<h3>Оплата · заказ №${esc(onum(d) || v)}</h3><p class="mut">${esc(D.con[d.contractor_id] || 'Клиент №' + d.contractor_id)}</p>
+    sheet(`<h3>Оплата · заказ №${esc(onum(d))}</h3><p class="mut">${esc(D.con[d.contractor_id] || 'Клиент не указан')}</p>
       <div class="dl"><span class="mut">Сумма заказа</span><b>${fmt(d.total_price, 2)} ₽</b></div>
       <div class="dl"><span class="mut">Оплачено</span><b>${fmt(d.paid_amount, 2)} ₽</b></div>
       <div class="dl"><span class="mut">Остаток</span><b>${fmt(due, 2)} ₽</b></div>
@@ -2632,6 +2795,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   },
   ctog: (v, el) => el.classList.toggle('on'),
   csave: async (v, el) => {
+    if (!checkPDFField($('#cn'))) return;
     const id = +v, name = $('#cn').value.trim().replace(/\s+/g, ' '), f = {};
     $$('#ct .chip').forEach(b => f[b.dataset.k] = b.classList.contains('on'));
     if (name.length < 2) { notify('error'); toast('Название: от 2 символов', 'err'); return; }
@@ -2645,6 +2809,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   },
   cact: async (v, el) => {
     const c = D.cl.find(x => x.id == v); if (!c) return;
+    if (hasInvalidPDFText(c.name)) { toast(PDF_TEXT_ERROR, 'err'); return; }
     el.disabled = true;
     try {
       await api(`/contractors/${v}`, {method: 'PUT', body: JSON.stringify({name: c.name, is_supplier: c.is_supplier, is_carrier: c.is_carrier, is_client: c.is_client, is_active: !c.is_active})});
@@ -2706,7 +2871,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   boardgroup: key => {
     const batches=D.boards.filter(x=>boardGroupKey(x)===key);
     if(!batches.length)return;
-    sheet(`<h3>${esc(boardTitle(batches[0]))}</h3><p class="mut">${fmt(sum(batches,'count'),0)} шт · ${fmt(sum(batches,'volume_m3'),3)} м³</p><p class="mut sm">Выберите партию для заказа или корректировки остатка.</p>${batches.map(x=>li('Позиция №'+esc(x.id),esc([lenM(x.length_mm),sdate(x.created_at)].filter(Boolean).join(' · ')),fmt(x.volume_m3,3)+' м³',fmt(x.count,0)+' шт',{a:'item',d:'boards:'+x.id})).join('')}`);
+    sheet(`<h3>${esc(boardTitle(batches[0]))}</h3><p class="mut">${fmt(sum(batches,'count'),0)} шт · ${fmt(sum(batches,'volume_m3'),3)} м³</p><p class="mut sm">Выберите партию для заказа или корректировки остатка.</p>${batches.map(x=>li('Позиция №'+esc(x.position_number),esc([lenM(x.length_mm),sdate(x.created_at)].filter(Boolean).join(' · ')),fmt(x.volume_m3,3)+' м³',fmt(x.count,0)+' шт',{a:'item',d:'boards:'+x.id})).join('')}`);
   },
   loggroup: key => {
     const group = groupLogs().get(key);
@@ -2727,15 +2892,15 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
       sheet(`<h3>Бревно Ø${esc(x.diameter_mm)} · ${lenM(x.length_mm)}</h3>
         <p class="mut">${esc(logGroupTitle(x))}</p>
         <p class="mut log-group-balance"><span>${fmt(sum(items, 'count'), 0)} шт</span> · <span>${fmt(sum(items, 'volume_m3'), 3)} м³</span></p>
-        <div class="log-diameters">${items.map(l => li('Позиция №' + esc(l.id), '',
+        <div class="log-diameters">${items.map(l => li('Позиция №' + esc(l.position_number), '',
           fmt(l.volume_m3, 3) + ' м³', fmt(l.count, 0) + ' шт', {a: 'item', d: 'logs:' + l.id})).join('')}</div>
         <button class="lnk" data-a="loggroup" data-v="${esc(key)}">Все диаметры партии</button>`);
       return;
     }
     sheet(`<h3>${t === 'boards' ? esc(boardTitle(x)) : `Бревно Ø${esc(x.diameter_mm)}`}</h3>
-      <div class="dl"><span class="hint">Позиция склада</span><b>№${esc(x.id)}</b></div><div class="dl"><span class="hint">Порода</span><b>${esc(x.species || 'не указана')}</b></div>
+      <div class="dl"><span class="hint">Позиция склада</span><b>№${esc(x.position_number)}</b></div><div class="dl"><span class="hint">Порода</span><b>${esc(x.species || 'не указана')}</b></div>
       <div class="dl"><span class="hint">Длина</span><b>${lenM(x.length_mm)}</b></div>
-      ${t === 'boards' ? `<div class="dl"><span class="hint">Сорт</span><b>${esc(x.grade || '1')}</b></div>` : `<div class="dl"><span class="hint">Партия прихода</span><b>№${esc(x.arrival_id)}</b></div>`}
+      ${t === 'boards' ? `<div class="dl"><span class="hint">Сорт</span><b>${esc(x.grade || '1')}</b></div>` : `<div class="dl"><span class="hint">Партия прихода</span><b>№${esc(x.batch_number)}</b></div>`}
       <div class="dl"><span class="hint">Остаток</span><b>${esc(x.count)} шт${t === 'boards' && (+x.count || 0) <= LOW_STOCK_PCS ? ' · мало на складе' : ''}</b></div>
       <div class="dl"><span class="hint">Объём</span><b>${fmt(x.volume_m3, 3)} м³</b></div>
       ${t === 'boards' && canOrd() ? `<button class="btn rip" style="margin-top:14px" data-a="mk" data-v="order:board:${x.id}">Создать заказ на эту позицию</button>` : ''}
@@ -2745,7 +2910,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   },
   boardedit: id => {
     const b = find('boards', id);
-    if (canSuper() && b) stockEditor('board:' + id, 'Позиция склада №' + id, b, BOARD_EDITOR);
+    if (canSuper() && b) stockEditor('board:' + id, 'Позиция склада №' + b.position_number, b, BOARD_EDITOR);
   },
   fwstockedit: () => {
     if (canSuper()) stockEditor('firewood', 'Остатки дров, м³', {...D.fw, raw_m3: (+D.fw.raw_m3 || 0).toFixed(7),
@@ -2754,7 +2919,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   adj: v => {
     const [t, id] = v.split(':'), x = find(t, id); if (!x) return;
     const rs = Object.entries(ADJ).filter(([k]) => t === 'boards' || k !== 'surplus');
-    sheet(`<h3>Корректировка остатка</h3><p class="mut">${esc(t === 'boards' ? boardTitle(x) : 'Бревно Ø' + x.diameter_mm + ' · партия №' + x.arrival_id)} · сейчас ${esc(x.count)} шт</p>
+    sheet(`<h3>Корректировка позиции №${esc(x.position_number)}</h3><p class="mut">${esc(t === 'boards' ? boardLabel(x) : x.species + ' · бревно Ø' + x.diameter_mm + ' мм · партия №' + x.batch_number)} · сейчас ${esc(x.count)} шт</p>
       <div class="fld" style="margin-top:16px"><label>Причина</label><div class="chips" id="ar" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0">${rs.map(([k, l]) => `<button type="button" class="chip rip" data-a="adjr" data-v="${k}">${esc(l)}</button>`).join('')}</div></div>
       <div class="fld"><label for="ac">Сколько штук</label><input id="ac" inputmode="numeric" autocomplete="off" placeholder="например, 5"></div>
       <div class="fld"><label for="an">Пояснение</label><input id="an" maxlength="200" autocomplete="off" placeholder="что случилось"></div>
@@ -2764,9 +2929,9 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   adjr: (v, el) => { $$('#ar .chip').forEach(b => b.classList.toggle('on', b === el)); },
   adjok: v => {
     const [t, id] = v.split(':'), x = find(t, id); if (!x) return;
-    const r = ($('#ar .chip.on') || {}).dataset ? $('#ar .chip.on').dataset.v : '', n = Math.round(num($('#ac').value)), note = $('#an').value.trim();
+    const r = ($('#ar .chip.on') || {}).dataset ? $('#ar .chip.on').dataset.v : '', n = Number($('#ac').value.trim().replace(',', '.')), note = $('#an').value.trim();
     if (!r) { notify('error'); toast('Выберите причину', 'err'); return; }
-    if (!(n > 0)) { notify('error'); toast('Укажите, сколько штук', 'err'); return; }
+    if (!Number.isInteger(n) || n < 1 || n > 1000000) { notify('error'); toast('Укажите целое количество от 1 до 1 000 000 шт', 'err'); return; }
     if (r !== 'surplus' && n > x.count) { notify('error'); toast(`На складе только ${x.count} шт`, 'err'); return; }
     if (r === 'other' && !note) { notify('error'); toast('Напишите пояснение', 'err'); return; }
     ask('ok', r === 'surplus' ? 'Добавить на склад' : 'Списать со склада', `${n} шт · ${ADJ[r]}`, 'Записать').then(async ok => {
@@ -2843,10 +3008,15 @@ document.addEventListener('submit', async e => {
   e.preventDefault();
   if (!canSuper()) return;
   const button = $('[data-stock-save]', form);
+  if (button.disabled) return;
   const [kind, id] = button.dataset.stockSave.split(':');
   const patch = {};
   for (const input of $$('[data-stock-field]', form)) {
+    if (pdfField(input) && !checkPDFField(input)) return;
     const key = input.dataset.stockField, raw = input.value.trim();
+    if (key === 'reason' && (!raw || [...raw].length > 300)) {
+      input.focus(); toast('Укажите причину корректировки до 300 символов', 'err'); return;
+    }
     patch[key] = input.inputMode === 'text' ? raw : raw === '' && !input.required ? null : Number(raw.replace(',', '.'));
     if (typeof patch[key] === 'number' && !Number.isFinite(patch[key])) {
       input.focus(); toast('Проверьте числовое значение', 'err'); return;
@@ -2862,6 +3032,10 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  if (pdfField(t) && hasInvalidPDFText(t.value)) {
+    toast(PDF_TEXT_ERROR, 'err');
+    if (t.id === 'oq' || t.id === 'cq') { t.value = S[t.id]; return; }
+  }
   if(t.id === 'staffq'){S.staffq=t.value;staffList();}
   else if(t.id === 'jq') { S.jq=t.value; startJournalSearch(true); }
   else if (t.id === 'q') {

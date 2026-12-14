@@ -8,7 +8,7 @@ import (
 
 // Serialize consumption of the shared raw stock, including concurrent requests.
 func (r *Repository) CreateFirewoodProcessing(ctx context.Context, orgID int64, p *domain.FirewoodProcessing, userID int64) error {
-	tx, err := r.beginOrgWrite(ctx, orgID)
+	tx, err := r.beginNumberedWrite(ctx, orgID)
 	if err != nil {
 		return err
 	}
@@ -29,7 +29,11 @@ func (r *Repository) CreateFirewoodProcessing(ctx context.Context, orgID int64, 
 	if p.VolumeM3*p.Coefficient > stock.RawM3+1e-9 {
 		return ErrInsufficientStock
 	}
-	err = tx.QueryRow(ctx, `INSERT INTO firewood_processing(organization_id, kind,volume_m3,coefficient,raw_m3,performer,date,comment,created_by) VALUES($1, $2,$3,$4,$3::numeric*$4::numeric,$5,$6::date,$7,$8) RETURNING id,raw_m3`, orgID, p.Kind, p.VolumeM3, p.Coefficient, p.Performer, p.Date, p.Comment, userID).Scan(&p.ID, &p.RawM3)
+	err = tx.QueryRow(ctx, `INSERT INTO firewood_processing
+		(organization_id, kind, volume_m3, coefficient, raw_m3, performer, date, comment, created_by, batch_number)
+		VALUES ($1, $2, $3, $4, $3::numeric*$4::numeric, $5, $6::date, $7, $8,
+			(SELECT COALESCE(MAX(batch_number), 0) + 1 FROM firewood_processing WHERE organization_id = $1))
+		RETURNING id, batch_number, raw_m3`, orgID, p.Kind, p.VolumeM3, p.Coefficient, p.Performer, p.Date, p.Comment, userID).Scan(&p.ID, &p.BatchNumber, &p.RawM3)
 	if err != nil {
 		return err
 	}
@@ -37,7 +41,7 @@ func (r *Repository) CreateFirewoodProcessing(ctx context.Context, orgID int64, 
 }
 
 func (r *Repository) FirewoodProcessing(ctx context.Context, orgID int64, limit, offset int) ([]domain.FirewoodProcessing, error) {
-	rows, err := r.db.Query(ctx, `SELECT id,kind,volume_m3,coefficient,raw_m3,performer,to_char(date,'YYYY-MM-DD'),comment FROM firewood_processing WHERE organization_id = $1 ORDER BY date DESC,id DESC LIMIT $2 OFFSET $3`, orgID, limit, offset)
+	rows, err := r.db.Query(ctx, `SELECT id,batch_number,kind,volume_m3,coefficient,raw_m3,performer,to_char(date,'YYYY-MM-DD'),comment FROM firewood_processing WHERE organization_id = $1 ORDER BY date DESC,id DESC LIMIT $2 OFFSET $3`, orgID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +49,7 @@ func (r *Repository) FirewoodProcessing(ctx context.Context, orgID int64, limit,
 	out := make([]domain.FirewoodProcessing, 0)
 	for rows.Next() {
 		var p domain.FirewoodProcessing
-		if err = rows.Scan(&p.ID, &p.Kind, &p.VolumeM3, &p.Coefficient, &p.RawM3, &p.Performer, &p.Date, &p.Comment); err != nil {
+		if err = rows.Scan(&p.ID, &p.BatchNumber, &p.Kind, &p.VolumeM3, &p.Coefficient, &p.RawM3, &p.Performer, &p.Date, &p.Comment); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -53,7 +57,7 @@ func (r *Repository) FirewoodProcessing(ctx context.Context, orgID int64, limit,
 	return out, rows.Err()
 }
 func (r *Repository) DeleteFirewoodProcessing(ctx context.Context, orgID int64, id int64) error {
-	tx, err := r.beginOrgWrite(ctx, orgID)
+	tx, err := r.beginNumberedWrite(ctx, orgID)
 	if err != nil {
 		return err
 	}

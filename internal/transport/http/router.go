@@ -21,6 +21,10 @@ import (
 )
 
 func NewRouter(db *pgxpool.Pool) http.Handler {
+	return NewRouterWithBackups(db, nil)
+}
+
+func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http.Handler {
 	startedAt := time.Now()
 	// 1. Читаем секреты ОДИН раз при старте
 	jwtSecret := os.Getenv("JWT_SECRET")
@@ -50,7 +54,7 @@ func NewRouter(db *pgxpool.Pool) http.Handler {
 	// Приложение и API живут на одном адресе, поэтому CORS нужен только для явно разрешённых сайтов.
 	// Токен передаётся заголовком, куки не используются, поэтому AllowCredentials выключен.
 	corsOpts := cors.Options{
-		AllowedMethods: []string{"POST", "GET", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods: []string{"POST", "GET", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", "X-Organization-ID"},
 		MaxAge:         300,
 	}
@@ -166,7 +170,10 @@ func NewRouter(db *pgxpool.Pool) http.Handler {
 			organizations := OrganizationHandler{repo: repo}
 			r.Post("/invites/accept", inviteLimiter.Middleware(organizations.AcceptInvite))
 			adminOrganizations := r.With(RequireSuperAdmin)
-			adminOrganizations.Get("/admin/overview", platformOverview(repo, db, startedAt, botUsername))
+			adminOrganizations.Get("/admin/overview", platformOverview(repo, db, startedAt, botUsername, backups))
+			adminOrganizations.Get("/admin/backups", backupStatus(backups))
+			adminOrganizations.Post("/admin/backups", backupStatus(backups))
+			adminOrganizations.Get("/admin/backups/latest", downloadBackup(backups))
 			adminOrganizations.Get("/admin/organizations", organizations.List)
 			adminOrganizations.Post("/admin/organizations", organizations.Create)
 			adminOrganizations.Put("/admin/organizations/{id}", organizations.Update)
@@ -176,6 +183,7 @@ func NewRouter(db *pgxpool.Pool) http.Handler {
 			adminOrganizations.Post("/admin/organizations/{id}/invites", organizations.CreateAdminInvite)
 			adminOrganizations.Delete("/admin/organizations/{id}/invites/{inviteID}", organizations.RevokeAdminInvite)
 			adminOrganizations.Get("/admin/organizations/{id}/members", staffHandler.ListAdminMembers)
+			adminOrganizations.Patch("/admin/organizations/{id}/members/{userID}", staffHandler.UpdateAdminMember)
 			adminOrganizations.Post("/admin/organizations/{id}/users", staffHandler.CreateAdminWebUser)
 			adminOrganizations.Put("/admin/organizations/{id}/users/{userID}/password", staffHandler.SetAdminWebPassword)
 			adminOrganizations.Delete("/admin/organizations/{id}/users/{userID}", staffHandler.DeleteAdminMember)

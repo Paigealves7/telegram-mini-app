@@ -116,6 +116,16 @@ body:has(dialog[open]){overflow:hidden}
 .credentials,.member{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px;min-width:0}
 .credentials code{user-select:all}.member details>summary{cursor:pointer;width:fit-content;padding-block:10px}.member details>form{padding-top:8px}
 .member-list{display:grid;gap:8px}.member-list:empty,#web-user-result:empty{display:none}
+.member-controls{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:14px}
+.member-controls select{flex:1 1 152px;width:auto}.member-controls .toggle{font-weight:500}
+.backup{display:grid;gap:12px;align-items:center;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.backup>div{min-width:0}.backup h2{font-size:18px;margin-bottom:4px}
+.backup-status:before{content:'';display:inline-block;width:10px;height:10px;margin-right:8px;background:currentColor;border-radius:50%}
+.backup-bars{display:flex;gap:3px;align-items:end;margin:2px 0}
+.backup-bars button{display:flex;align-items:end;flex:1;min-width:0;max-width:38px;border:0;border-radius:5px;height:44px;background:var(--panel);padding:0}
+.backup-bars button:after{content:'';width:100%;height:var(--size);background:currentColor;border-radius:4px}
+.backup-bars button:is(:hover,:focus-visible,[aria-pressed=true]){outline:2px solid currentColor;outline-offset:1px}
+.backup-actions{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr));font-size:14px}
 .code{font:700 19px ui-monospace,monospace;letter-spacing:.06em;user-select:all}
 #invite-result .code{font-size:25px}
 .notice{position:fixed;z-index:4;bottom:calc(74px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);max-width:calc(100% - 24px)}
@@ -220,8 +230,8 @@ class RequestError extends Error {
     this.status = status;
   }
 }
-async function api(path,{method='GET',body,signal}={}) {
-  const headers = {Accept:'application/json'};
+async function api(path,{method='GET',body,signal,download=false}={}) {
+  const headers = {Accept:download?'application/gzip':'application/json'};
   const token = localStorage.getItem('jwt_token');
   const isLogin = path.startsWith('/auth/');
   if (token && !isLogin) headers.Authorization = `Bearer ${token}`;
@@ -246,10 +256,18 @@ async function api(path,{method='GET',body,signal}={}) {
     }
     throw new RequestError(response.status,message || 'Не удалось выполнить запрос');
   }
+  if (download) return response.blob();
   return response.status === 204 ? null : response.json();
 }
 function gate(content) {
   state.authenticated = false;
+  clearTimeout(backupTimer);
+  backupRequest?.abort();
+  backupRequest = null;
+  backupDownload?.abort();
+  backupDownload = null;
+  backupData = null;
+  backupMessage = '';
   state.refresh?.abort();
   el.shell.hidden = true;
   el.gate.hidden = false;
@@ -344,12 +362,18 @@ async function refresh() {
   const controller = new AbortController();
   const {signal} = controller;
   state.refresh = controller;
+  const lastBackupRequest = backupVersion;
   $('#loading').textContent = 'Обновляем данные…';
   $('#load-error').textContent = '';
   try {
     const overview = await api('/admin/overview',{signal});
     if (signal.aborted) return;
     state.overview = overview;
+    if (overview.backups && lastBackupRequest === backupVersion && !backupRequest) {
+      backupData = overview.backups;
+      backupMessage = '';
+      scheduleBackups();
+    }
     state.botUsername = String(overview.bot_username || '');
     renderPulse();
     renderOrgs();
@@ -402,11 +426,115 @@ function renderPulse(health) {
       ${metric('Лесопилки',format(data.active_organizations),'Рабочие '+format(data.active_organizations-demo)+' · Демо '+demo)}
       ${metric('Команда',format(data.total_users),format(orgs.length ? data.total_users/orgs.length : 0)+' на фирму')}
       ${metric('Склад платформы',amount(volume),'Заказов · '+format(data.total_orders))}
-    </div><div class="charts"><section class="card chart"><h2>Структура объёмов платформы</h2>
+    </div><section class="card backup" id="backups" aria-label="Бэкапы БД"></section>
+    <div class="charts"><section class="card chart"><h2>Структура объёмов платформы</h2>
     <b class="chart-total">${amount(volume)}</b>${bar(sums)}
     <div class="legend">${categories.map(([label,,color],i) => `<div class="legend-row"><span class="legend-name"><span><i class="legend-dot" style="--dot:${color}"></i>${label}</span>${bar(categories.map((_,index) => index===i ? sums[i] : 0),volume)}</span><b>${amount(sums[i])}</b><small>${format(volume ? 100*sums[i]/volume : 0)} %</small></div>`).join('')}</div></section>
     <section class="card chart"><h2>Топ лесопилок по объёму и активности</h2><div class="ranking">
     ${sorted.map(org => `<button type="button" class="rank" data-org="${esc(org.id)}"><strong>${esc(org.name)}</strong><b>${amount(stock(org))}</b>${bar([stock(org)],stock(sorted[0]))}<small>${format(org.members_count)} сотр. · ${format(org.orders_count)} зак.</small></button>`).join('') || '<small>Лесопилок пока нет</small>'}</div></section></div>` : ''}`;
+  renderBackups();
+}
+
+let backupData, backupTimer, backupRequest, backupDownload, backupVersion = 0, backupMessage = '';
+function backupSize(bytes) {
+  if (bytes < 1024) return format(bytes)+' Б';
+  return bytes < 1048576 ? format(bytes/1024)+' КБ' : format(bytes/1048576)+' МБ';
+}
+function backupAge(at) {
+  const minutes = Math.max(0,Math.floor((Date.now()-Date.parse(at))/60000));
+  if (!minutes) return 'только что';
+  if (minutes < 60) return minutes+' мин назад';
+  return minutes < 2880 ? Math.floor(minutes/60)+' ч назад' : Math.floor(minutes/1440)+' дн. назад';
+}
+function renderBackups() {
+  const card = $('#backups');
+  if (!card) return;
+  const {latest,freshness,running,history} = backupData || {};
+  const rows = (history || []).slice(0,12).reverse();
+  const max = Math.max(1,...rows.map(row => row.size_bytes));
+  const failed = rows.at(-1)?.status === 'error';
+  const [tone,label] = backupMessage || !backupData ? ['warn','Статус недоступен']
+    : running && !latest && !failed ? ['warn','Создаётся первая копия']
+    : freshness === 'green' ? ['good','Всё в норме']
+    : freshness === 'yellow' ? ['warn','Копия устаревает']
+    : ['danger',failed ? 'Ошибка бэкапа' : latest ? 'Копия устарела' : 'Копий пока нет'];
+  const bars = rows.map(row => {
+    const error = row.status === 'error';
+    const text = [when(row.at),error ? 'Ошибка' : backupSize(row.size_bytes),format(row.duration_ms/1000)+' с',row.error].filter(Boolean).join(' · ');
+    return `<button type="button" class="${error?'danger':'good'}" style="--size:${error?24:Math.max(14,100*row.size_bytes/max)}%" title="${esc(text)}" aria-label="${esc(text)}" aria-pressed="false"></button>`;
+  }).join('');
+  card.innerHTML = `<div><h2>Бэкапы БД</h2>
+    <p role="status"><strong class="backup-status ${tone}">${label}</strong>${latest?' · последний бэкап '+backupAge(latest.at):''}</p>
+    ${latest?`<small>${when(latest.at)} · ${backupSize(latest.size_bytes)}</small>`:''}
+    ${failed?`<p class="danger">${esc(rows.at(-1).error)}</p>`:''}
+    <p class="error" role="alert">${esc(backupMessage)}</p></div>
+    <div><small>Последние запуски · размер копии</small>
+    <div class="backup-bars">${bars}</div><small id="backup-details" aria-live="polite">${bars?'Выберите столбик для подробностей':'История пока пуста'}</small></div>
+    <div class="backup-actions"><button class="button primary" id="backup-start" ${running||backupRequest?.manual?'disabled':''}>${running||backupRequest?.manual?'Создаём копию…':'Сделать бэкап сейчас'}</button>
+    <button class="button" id="backup-download" ${!latest||backupDownload?'disabled':''}>${backupDownload?'Скачиваем…':'Скачать последний'}</button></div>`;
+  card.querySelector('.backup-bars').onclick = event => {
+    const bar = event.target.closest('button');
+    if (!bar) return;
+    for (const button of bar.parentElement.children) button.setAttribute('aria-pressed',String(button===bar));
+    $('#backup-details').textContent = bar.title;
+  };
+  $('#backup-start').onclick = () => updateBackups(true);
+  $('#backup-download').onclick = downloadBackup;
+}
+function scheduleBackups() {
+  clearTimeout(backupTimer);
+  if (state.authenticated) backupTimer = setTimeout(() => updateBackups(false),backupData?.running && !backupMessage ? 2000 : 60000);
+}
+async function updateBackups(manual) {
+  clearTimeout(backupTimer);
+  backupRequest?.abort();
+  const request = backupRequest = new AbortController();
+  request.manual = manual;
+  backupVersion++;
+  if (manual) renderBackups();
+  try {
+    const data = await api('/admin/backups',{method:manual?'POST':'GET',signal:request.signal});
+    if (request.signal.aborted) return;
+    if ((manual || backupData?.running) && !data.running) notice(data.history?.[0]?.status==='ok'?'Бэкап создан':'Не удалось создать бэкап');
+    backupData = data;
+    backupMessage = '';
+  } catch (error) {
+    if (request.signal.aborted) return;
+    if (manual && error.status===409) {
+      notice('Бэкап уже выполняется');
+      return updateBackups(false);
+    }
+    backupMessage = error.message;
+  } finally {
+    if (backupRequest === request) {
+      backupRequest = null;
+      backupVersion++;
+      renderBackups();
+      scheduleBackups();
+    }
+  }
+}
+async function downloadBackup() {
+  const request = backupDownload = new AbortController();
+  renderBackups();
+  try {
+    const blob = await api('/admin/backups/latest',{download:true,signal:request.signal});
+    if (request.signal.aborted) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'sawmill-'+new Date().toISOString().replaceAll(':','-')+'.sql.gz';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href),60000);
+  } catch (error) {
+    if (!request.signal.aborted) notice(error.status ? error.message : 'Не удалось скачать бэкап');
+  } finally {
+    if (backupDownload === request) {
+      backupDownload = null;
+      renderBackups();
+    }
+  }
 }
 function stockSummary(org) {
   const [logs,boards,raw,ready] = volumes(org);
@@ -514,6 +642,18 @@ function bindForm(form,submit) {
     }
   });
 }
+// Набор символов накладной должен совпадать с internal/domain/pdf_text.go.
+const PDF_TEXT_ERROR = 'Эмодзи и спецсимволы запрещены, чтобы корректно формировалась PDF-накладная';
+const invalidPDFText = /[^\r\n\x20-\x7E\xA0-\xA8\xAA-\xAC\u00AF-\u024F\u0400-\u0481\u048A-\u0525\u1E00-\u1EFB\u2010-\u2015\u2018-\u201A\u201C-\u201E\u2022\u2026\u202F\u2030\u2039\u203A\u20AC\u20BD\u2116\u2212]/;
+function invalidOrgText(values) {
+  return invalidPDFText.test(values.get('name')) || invalidPDFText.test(values.get('company_info'));
+}
+el.sheetContent.addEventListener('input', ({target}) => {
+  if (!target.matches('[name="name"], [name="company_info"]')) return;
+  const alert = target.form.querySelector('[role=alert]');
+  if (invalidOrgText(new FormData(target.form))) alert.textContent = PDF_TEXT_ERROR;
+  else if (alert.textContent === PDF_TEXT_ERROR) alert.textContent = '';
+});
 function orgFields(org={}) {
   return `<label>Название<input name="name" value="${esc(org.name)}" required></label>
     <label>Реквизиты для PDF<textarea name="company_info" rows="3">${esc(org.company_info)}</textarea></label>
@@ -522,6 +662,7 @@ function orgFields(org={}) {
     <p class="error" role="alert"></p>`;
 }
 function orgValues(values) {
+  if (invalidOrgText(values)) throw new Error(PDF_TEXT_ERROR);
   return {name:values.get('name').trim(),company_info:values.get('company_info').trim(),is_demo:values.has('is_demo')};
 }
 function inviteActions(invite,name,showLink=false) {
@@ -554,17 +695,16 @@ function passwordField() {
 }
 function webAccess() {
   return `<section class="card stack" aria-labelledby="web-access-title">
-    <h3 id="web-access-title">Веб-доступ (Логин и Пароль)</h3>
+    <h3 id="web-access-title">Создать или добавить веб-аккаунт</h3>
     <form class="stack" id="new-web-user">
       <label>Роль<select name="role">${Object.entries(roles).map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
       <label>Логин<input name="username" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required></label>
       ${passwordField()}
       <small>Для нового аккаунта задайте пароль. Если логин уже существует, пустое поле сохранит текущий пароль, а заполненное сменит его во всех лесопилках сотрудника.</small>
-      <p class="error" role="alert"></p><button class="button primary" type="submit">+ Создать веб-аккаунт</button>
+      <p class="error" role="alert"></p><button class="button primary" type="submit">+ Добавить в лесопилку</button>
     </form>
     <div id="web-user-result" aria-live="polite"></div>
-  </section>
-  <section class="stack" aria-labelledby="members-title"><h3 id="members-title">Сотрудники</h3><div id="org-members" class="member-list" aria-live="polite"></div></section>`;
+  </section>`;
 }
 function randomPassword() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -588,9 +728,18 @@ function memberCard(member) {
   const telegram = member.kind === 'telegram';
   const displayName = member.name || member.username;
   const account = telegram ? (member.tg_username ? '@'+String(member.tg_username).replace(/^@/,'') : '') : (member.name ? member.username : '');
-  return `<article class="member">
+  return `<article class="member" data-member="${esc(member.id)}">
     <div class="row between"><b>${esc(displayName)}</b><span class="pill" style="--dot:${telegram?'var(--logs)':'var(--good)'}">${telegram?'Telegram':'По паролю'}</span></div>
-    <small>${[roles[member.role],account].filter(Boolean).map(esc).join(' · ')}</small>
+    ${account?`<small>${esc(account)}</small>`:''}
+    <div class="member-controls">
+      <select aria-label="Роль · ${esc(displayName)}" data-member-role>
+        ${Object.hasOwn(roles,member.role)?'':'<option disabled selected>Без роли</option>'}
+        ${Object.entries(roles).map(([key,label])=>`<option value="${key}" ${key===member.role?'selected':''}>${label}</option>`).join('')}
+      </select>
+      <label class="toggle">Доступ<input type="checkbox" role="switch" aria-label="Доступ · ${esc(displayName)}" data-member-active ${member.is_active?'checked':''}></label>
+    </div>
+    <small class="status" role="status"></small>
+    ${member.is_super_admin?'<small>Права администратора платформы сохраняются.</small>':''}
     ${!telegram && !member.is_super_admin ? `<details><summary>Сменить пароль</summary>
       <form class="stack" data-password-user="${esc(member.id)}">${passwordField()}
         <small>Новый пароль действует во всех лесопилках сотрудника.</small>
@@ -605,7 +754,8 @@ function bindWebAccess(org,path,current) {
   const result = $('#web-user-result');
   let request = 0;
 
-  function showCredentials(username,password) {
+  function showCredentials(username,password,memberCard) {
+    (memberCard || form.parentElement).append(result);
     result.innerHTML = `<section class="credentials"><h3>Доступ для входа с ПК</h3>
       <p>Логин <code>${esc(username)}</code></p>
       ${password ? `<p>Пароль <code>${esc(password)}</code></p>
@@ -623,6 +773,10 @@ function bindWebAccess(org,path,current) {
   }
   async function loadMembers() {
     const version = ++request;
+    if (members.contains(result)) {
+      result.replaceChildren();
+      form.parentElement.append(result);
+    }
     members.innerHTML = '<p class="muted">Загрузка сотрудников…</p>';
     try {
       const list = await api(path+'/members');
@@ -637,7 +791,7 @@ function bindWebAccess(org,path,current) {
           if (current()) {
             reset.reset();
             reset.closest('details').open = false;
-            showCredentials(member.username,password);
+            showCredentials(member.username,password,reset.closest('.member'));
             notice('Пароль изменён');
           }
         });
@@ -646,6 +800,38 @@ function bindWebAccess(org,path,current) {
       if (current() && version === request) members.innerHTML = `<p class="error">${esc(error.message)}</p><button class="button" type="button" data-retry-members>Повторить</button>`;
     }
   }
+  members.addEventListener('change',async event => {
+    const input = event.target.closest('[data-member-role],[data-member-active]');
+    if (!input || input.disabled) return;
+    const card = input.closest('[data-member]');
+    const role = card.querySelector('[data-member-role]');
+    const active = card.querySelector('[data-member-active]');
+    const status = card.querySelector('.status');
+    const remove = card.querySelector('[data-remove-user]');
+    const body = input===role ? {role:role.value} : {is_active:active.checked};
+    role.disabled = active.disabled = true;
+    if (remove) remove.disabled = true;
+    status.className = 'status';
+    status.textContent = 'Сохраняем…';
+    try {
+      const saved = await api(path+'/members/'+encodeURIComponent(card.dataset.member),{method:'PATCH',body});
+      if (!current() || !card.isConnected) return;
+      for (const option of role.options) option.defaultSelected = option.value===saved.role;
+      role.value = saved.role;
+      active.checked = active.defaultChecked = saved.is_active;
+      status.className = 'status good';
+      status.textContent = input===role ? 'Роль сохранена' : saved.is_active ? 'Доступ открыт' : 'Доступ отключён';
+      if (input===active) void refresh();
+    } catch (error) {
+      role.selectedIndex = Array.from(role.options).findIndex(option=>option.defaultSelected);
+      active.checked = active.defaultChecked;
+      status.className = 'status danger';
+      status.textContent = 'Не сохранено. '+error.message;
+    } finally {
+      role.disabled = active.disabled = false;
+      if (remove) remove.disabled = false;
+    }
+  });
   members.addEventListener('click',async event => {
     if (event.target.closest('[data-retry-members]')) {
       await loadMembers();
@@ -653,7 +839,8 @@ function bindWebAccess(org,path,current) {
     }
     const button = event.target.closest('[data-remove-user]');
     if (!button || button.disabled || !window.confirm(`Удалить сотрудника «${button.dataset.memberName}» из лесопилки «${org.name}»?`)) return;
-    button.disabled = true;
+    const controls = button.closest('.member').querySelectorAll('button,input,select');
+    for (const control of controls) control.disabled = true;
     try {
       await api(path+'/users/'+encodeURIComponent(button.dataset.removeUser),{method:'DELETE'});
       if (current()) {
@@ -665,13 +852,15 @@ function bindWebAccess(org,path,current) {
     } catch (error) {
       if (current()) notice(error.message);
     } finally {
-      button.disabled = false;
+      for (const control of controls) control.disabled = false;
     }
   });
-  form.closest('[data-pane]').addEventListener('click',event => {
+  el.sheetContent.querySelector('[data-pane=invites]').addEventListener('click',generatePassword);
+  members.addEventListener('click',generatePassword);
+  function generatePassword(event) {
     const button = event.target.closest('[data-generate-password]');
     if (button) button.form.elements.password.value = randomPassword();
-  });
+  }
   bindForm(form,async values => {
     const username = values.get('username').trim();
     if (!/^[a-z\d._-]{3,32}$/i.test(username) || /^tg_/i.test(username)) throw new Error('Логин должен содержать от 3 до 32 латинских букв, цифр или символов . _ -. Начало tg_ зарезервировано.');
@@ -694,6 +883,11 @@ function manageOrg(org,newInvite,warning='',initialTab=newInvite || warning ? 'i
     <section class="stack" data-pane="access"><h3>Войти на склад в роли</h3>
       <div class="roles" id="open-stock">${Object.entries(roles).map(([key,label])=>`<button class="button" data-stock="${esc(org.id)}" data-role="${key}">${label}</button>`).join('')}</div>
       <div class="stack" data-org-stock="${esc(org.id)}">${stockSummary(org)}</div>
+      <section class="stack divider" aria-labelledby="members-title">
+        <div class="row between"><h3 id="members-title">Сотрудники</h3><button class="button" type="button" id="add-member">+ Добавить</button></div>
+        <small>Роль и доступ меняются только в этой лесопилке.</small>
+        <div id="org-members" class="member-list" aria-live="polite"></div>
+      </section>
       ${seedDemoButton(org)}<div class="divider"><small>Реквизиты для PDF · ID ${esc(org.id)}</small><p class="company">${esc(org.company_info || 'Реквизиты не заполнены')}</p></div>
     </section>
     <section class="stack" data-pane="invites">
@@ -713,11 +907,10 @@ function manageOrg(org,newInvite,warning='',initialTab=newInvite || warning ? 'i
   function selectPane(key) {
     for (const pane of el.sheetContent.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== key;
     for (const tab of el.sheetContent.querySelectorAll('[data-section]')) tab.setAttribute('aria-pressed',String(tab.dataset.section===key));
-    if (key === 'invites') {
-      if (!inviteRequest) void loadInvites();
-      loadWebAccess();
-    }
+    if (key === 'invites' && !inviteRequest) void loadInvites();
+    if (key === 'access') loadWebAccess();
   }
+  $('#add-member').onclick = () => { selectPane('invites'); el.sheet.scrollTop = 0; };
   el.sheetContent.querySelector('.sheet-tabs').onclick = event => {
     const tab = event.target.closest('[data-section]');
     if (tab) selectPane(tab.dataset.section);

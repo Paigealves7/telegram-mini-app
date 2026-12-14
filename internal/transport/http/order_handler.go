@@ -50,6 +50,19 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !validPDFText(w, req.Notes) {
+		return
+	}
+	for _, item := range req.Items {
+		if !validPDFText(w, item.Species, item.Grade) {
+			return
+		}
+	}
+	for _, item := range req.FirewoodItems {
+		if !validPDFText(w, string(item.Kind)) {
+			return
+		}
+	}
 	if err := Validate.Struct(req); err != nil {
 		http.Error(w, validationMessage(err), http.StatusBadRequest)
 		return
@@ -88,7 +101,7 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 
 func (h *OrderHandler) GetOrders(w http.ResponseWriter, r *http.Request) {
 	orgID, ok := requireOrgID(w, r)
-	if !ok {
+	if !ok || !validPDFText(w, r.URL.Query()["q"]...) {
 		return
 	}
 	limit, offset := pageParams(r, 200, 1000)
@@ -118,6 +131,9 @@ func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "некорректный JSON", http.StatusBadRequest)
+		return
+	}
+	if !validPDFText(w, string(req.Status)) {
 		return
 	}
 	err = h.repo.UpdateOrderStatus(r.Context(), orgID, id, req.Status)

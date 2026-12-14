@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"telegram-mini-app/internal/domain"
 	"telegram-mini-app/internal/repository"
 
 	"github.com/go-playground/validator/v10"
@@ -89,6 +90,9 @@ func serverError(w http.ResponseWriter, r *http.Request, what string, err error)
 // получают понятное сообщение и код 4xx, остальное считается сбоем сервера.
 func respondError(w http.ResponseWriter, r *http.Request, what string, err error) {
 	switch {
+	case errors.Is(err, domain.ErrPDFText):
+		http.Error(w, domain.ErrPDFText.Error(), http.StatusBadRequest)
+		return
 	case errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrInsufficientLogs):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return

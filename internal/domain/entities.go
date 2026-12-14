@@ -127,16 +127,19 @@ func (u User) IsSuperAdmin() bool {
 }
 
 type LogItem struct {
-	ID         int64   `json:"id"`
-	ArrivalID  int64   `json:"arrival_id"`
-	LengthMM   int     `json:"length_mm" validate:"required,gt=0"`
-	DiameterMM int     `json:"diameter_mm" validate:"required,gt=0"`
-	Species    string  `json:"species" validate:"required,max=64"`
-	Count      int     `json:"count" validate:"required,gt=0"`
-	VolumeM3   float64 `json:"volume_m3" validate:"required,gt=0"`
+	PositionNumber int64   `json:"position_number"`
+	BatchNumber    int64   `json:"batch_number"`
+	ID             int64   `json:"id"`
+	ArrivalID      int64   `json:"arrival_id"`
+	LengthMM       int     `json:"length_mm" validate:"required,gt=0"`
+	DiameterMM     int     `json:"diameter_mm" validate:"required,gt=0"`
+	Species        string  `json:"species" validate:"required,max=64"`
+	Count          int     `json:"count" validate:"required,gt=0"`
+	VolumeM3       float64 `json:"volume_m3" validate:"required,gt=0"`
 }
 
 type LogArrival struct {
+	BatchNumber int64     `json:"batch_number"`
 	ID          int64     `json:"id"`
 	SupplierID  int64     `json:"supplier_id"`
 	CarrierID   int64     `json:"carrier_id"`
@@ -155,42 +158,46 @@ type SawedLog struct {
 }
 
 type Board struct {
-	ID         int64    `json:"id"`
-	HeightMM   int      `json:"height_mm" validate:"required,gt=0"`
-	WidthMM    int      `json:"width_mm" validate:"required,gt=0"`
-	LengthMM   int      `json:"length_mm" validate:"required,gt=0"`
-	Species    string   `json:"species" validate:"required,max=64"`
-	Grade      string   `json:"grade"`
-	Count      int      `json:"count" validate:"required,gt=0"`
-	VolumeM3   float64  `json:"volume_m3" validate:"required,gt=0"`
-	PricePerM3 *float64 `json:"price_per_m3,omitempty" validate:"omitempty,gt=0"`
+	PositionNumber int64    `json:"position_number"`
+	ID             int64    `json:"id"`
+	HeightMM       int      `json:"height_mm" validate:"required,gt=0"`
+	WidthMM        int      `json:"width_mm" validate:"required,gt=0"`
+	LengthMM       int      `json:"length_mm" validate:"required,gt=0"`
+	Species        string   `json:"species" validate:"required,max=64"`
+	Grade          string   `json:"grade"`
+	Count          int      `json:"count" validate:"required,gt=0"`
+	VolumeM3       float64  `json:"volume_m3" validate:"required,gt=0"`
+	PricePerM3     *float64 `json:"price_per_m3,omitempty" validate:"omitempty,gt=0"`
 }
 
 type SawingOperation struct {
-	ID         int64      `json:"id"`
-	WorkerID   int64      `json:"worker_id"`
-	WorkerName string     `json:"worker_name,omitempty"`
-	Date       string     `json:"date"`
-	CreatedAt  time.Time  `json:"created_at"`
-	Logs       []SawedLog `json:"logs,omitempty"`
-	Boards     []Board    `json:"boards,omitempty"`
+	BatchNumber int64      `json:"batch_number"`
+	ID          int64      `json:"id"`
+	WorkerID    int64      `json:"worker_id"`
+	WorkerName  string     `json:"worker_name,omitempty"`
+	Date        string     `json:"date"`
+	CreatedAt   time.Time  `json:"created_at"`
+	Logs        []SawedLog `json:"logs,omitempty"`
+	Boards      []Board    `json:"boards,omitempty"`
 }
 
 type SaleItem struct {
-	ID       int64   `json:"id"`
-	SaleID   int64   `json:"sale_id"`
-	BoardID  int64   `json:"board_id" validate:"required,gt=0"`
-	Count    int     `json:"count" validate:"required,gt=0"`
-	Price    float64 `json:"price" validate:"gte=0"`
-	VolumeM3 float64 `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
-	Species  string  `json:"species,omitempty"`
-	Grade    string  `json:"grade,omitempty"`
-	HeightMM int     `json:"height_mm,omitempty"`
-	WidthMM  int     `json:"width_mm,omitempty"`
-	LengthMM int     `json:"length_mm,omitempty"`
+	PositionNumber int64   `json:"position_number,omitempty"`
+	ID             int64   `json:"id"`
+	SaleID         int64   `json:"sale_id"`
+	BoardID        int64   `json:"board_id" validate:"required,gt=0"`
+	Count          int     `json:"count" validate:"required,gt=0"`
+	Price          float64 `json:"price" validate:"gte=0"`
+	VolumeM3       float64 `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
+	Species        string  `json:"species,omitempty"`
+	Grade          string  `json:"grade,omitempty"`
+	HeightMM       int     `json:"height_mm,omitempty"`
+	WidthMM        int     `json:"width_mm,omitempty"`
+	LengthMM       int     `json:"length_mm,omitempty"`
 }
 
 type Sale struct {
+	SaleNumber    int64      `json:"sale_number"`
 	ID            int64      `json:"id"`
 	OrderID       *int64     `json:"order_id,omitempty"`
 	OrderNumber   int64      `json:"order_number,omitempty"`
@@ -216,17 +223,18 @@ const (
 )
 
 type OrderItem struct {
-	Species  string  `json:"species"`
-	Grade    string  `json:"grade"`
-	HeightMM int     `json:"height_mm"`
-	WidthMM  int     `json:"width_mm"`
-	LengthMM int     `json:"length_mm"`
-	ID       int64   `json:"id"`
-	OrderID  int64   `json:"order_id"`
-	BoardID  int64   `json:"board_id" validate:"required,gt=0"`
-	Count    int     `json:"count" validate:"required,gt=0"`
-	VolumeM3 float64 `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
-	Price    float64 `json:"price" validate:"gte=0"`
+	PositionNumber int64   `json:"position_number,omitempty"`
+	Species        string  `json:"species"`
+	Grade          string  `json:"grade"`
+	HeightMM       int     `json:"height_mm"`
+	WidthMM        int     `json:"width_mm"`
+	LengthMM       int     `json:"length_mm"`
+	ID             int64   `json:"id"`
+	OrderID        int64   `json:"order_id"`
+	BoardID        int64   `json:"board_id" validate:"required,gt=0"`
+	Count          int     `json:"count" validate:"required,gt=0"`
+	VolumeM3       float64 `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
+	Price          float64 `json:"price" validate:"gte=0"`
 }
 
 type Order struct {
@@ -258,6 +266,7 @@ type Payment struct {
 
 // FirewoodArrival: приход дров (берёза) общей кубатурой.
 type FirewoodArrival struct {
+	BatchNumber int64     `json:"batch_number"`
 	ID          int64     `json:"id"`
 	SupplierID  int64     `json:"supplier_id"`
 	CarrierID   int64     `json:"carrier_id"`
@@ -276,17 +285,22 @@ type FirewoodStock struct {
 
 // StockAdjustment: запись журнала корректировок склада (отрицательные значения = списание).
 type StockAdjustment struct {
-	ID          int64     `json:"id"`
-	Kind        string    `json:"kind"` // "board" или "log"
-	ItemID      int64     `json:"item_id"`
-	ItemLabel   string    `json:"item_label"`
-	DeltaCount  int       `json:"delta_count"`
-	DeltaVolume float64   `json:"delta_volume"`
-	Reason      string    `json:"reason"`
-	Note        string    `json:"note"`
-	CreatedBy   int64     `json:"created_by"`
-	UserName    string    `json:"user_name"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID           int64     `json:"id"`
+	Kind         string    `json:"kind"` // Доски, брёвна или одна из категорий дров.
+	ItemID       int64     `json:"item_id"`
+	ItemLabel    string    `json:"item_label"`
+	DeltaCount   int       `json:"delta_count"`
+	DeltaVolume  float64   `json:"delta_volume"`
+	BeforeCount  *int      `json:"before_count,omitempty"`
+	AfterCount   *int      `json:"after_count,omitempty"`
+	BeforeVolume *float64  `json:"before_volume,omitempty"`
+	AfterVolume  *float64  `json:"after_volume,omitempty"`
+	Reason       string    `json:"reason"`
+	Note         string    `json:"note"`
+	CreatedBy    int64     `json:"created_by"`
+	UserName     string    `json:"user_name"`
+	UserRole     string    `json:"user_role"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 // OrderPayments: заказ с итогами и историей оплат (для окна «Оплата»).

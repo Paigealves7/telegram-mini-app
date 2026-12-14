@@ -60,6 +60,10 @@ func (h *StockHandler) Adjust(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	note := strings.TrimSpace(req.Note)
+	if strings.ContainsRune(note, 0) {
+		http.Error(w, "пояснение содержит недопустимый символ", http.StatusBadRequest)
+		return
+	}
 	if len([]rune(note)) > 200 {
 		http.Error(w, "пояснение: не больше 200 символов", http.StatusBadRequest)
 		return
@@ -71,6 +75,9 @@ func (h *StockHandler) Adjust(w http.ResponseWriter, r *http.Request) {
 
 	adj, err := h.repo.AdjustStock(r.Context(), orgID, req.Kind, req.ItemID, req.Count, req.Reason, note, user.UserID)
 	switch {
+	case errors.Is(err, repository.ErrOrganizationMembershipNotFound):
+		http.Error(w, "нет доступа к корректировке склада в этой организации", http.StatusForbidden)
+		return
 	case errors.Is(err, repository.ErrBoardNotFound), errors.Is(err, repository.ErrLogNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
@@ -81,7 +88,7 @@ func (h *StockHandler) Adjust(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "не удалось записать корректировку", err)
 		return
 	}
-	log.Printf("STOCK: пользователь %d: %s #%d, %+d шт, причина %s", user.UserID, adj.Kind, adj.ItemID, adj.DeltaCount, adj.Reason)
+	log.Printf("STOCK: организация %d, пользователь %d, %s ID %d, %+d шт, причина %s", orgID, user.UserID, adj.Kind, adj.ItemID, adj.DeltaCount, adj.Reason)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(adj)

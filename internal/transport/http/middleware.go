@@ -230,6 +230,7 @@ func ResolveOrganization(repo *repository.Repository) func(http.Handler) http.Ha
 				org.Name = organization.Name
 			}
 			scoped := *claims
+			w.Header().Set("X-Organization-Role", string(org.Role))
 			scoped.OrganizationID, scoped.OrganizationName, scoped.Role = org.ID, org.Name, string(org.Role)
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), UserContextKey, &scoped)))
 		})

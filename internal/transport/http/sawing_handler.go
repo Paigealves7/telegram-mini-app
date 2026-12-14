@@ -56,6 +56,11 @@ func (h *SawingHandler) CreateSawing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	for _, board := range req.Boards {
+		if !validPDFText(w, board.Species, board.Grade) {
+			return
+		}
+	}
 	if err := Validate.Struct(req); err != nil {
 		http.Error(w, validationMessage(err), http.StatusBadRequest)
 		return

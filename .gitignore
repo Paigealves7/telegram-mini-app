@@ -18,3 +18,4 @@ html.txt
 
 backup_*.sql
 *.dump
+*.sql.gz

@@ -17,17 +17,17 @@ func lockFirewood(ctx context.Context, tx pgx.Tx, orgID int64) error {
 func (r *Repository) CreateFirewoodArrival(ctx context.Context, orgID int64, supplierID, carrierID int64, truck string, volume float64, date string, userID int64) (*domain.FirewoodArrival, error) {
 	a := domain.FirewoodArrival{SupplierID: supplierID, CarrierID: carrierID, TruckNumber: truck, VolumeM3: volume}
 	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
-		if err := lockOrgShare(ctx, tx, orgID); err != nil {
+		if err := r.lockNumbering(ctx, tx, orgID); err != nil {
 			return err
 		}
 		if err := lockFirewood(ctx, tx, orgID); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, `
-		INSERT INTO firewood_arrivals (organization_id, supplier_id, carrier_id, truck_number, volume_m3, arrival_date, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6::date, $7)
-		RETURNING id, to_char(arrival_date, 'YYYY-MM-DD'), created_at`,
-			orgID, supplierID, carrierID, truck, volume, date, userID).Scan(&a.ID, &a.ArrivalDate, &a.CreatedAt)
+		INSERT INTO firewood_arrivals (organization_id, supplier_id, carrier_id, truck_number, volume_m3, arrival_date, created_by, batch_number)
+		VALUES ($1, $2, $3, $4, $5, $6::date, $7, (SELECT COALESCE(MAX(batch_number), 0) + 1 FROM firewood_arrivals WHERE organization_id = $1))
+		RETURNING id, batch_number, to_char(arrival_date, 'YYYY-MM-DD'), created_at`,
+			orgID, supplierID, carrierID, truck, volume, date, userID).Scan(&a.ID, &a.BatchNumber, &a.ArrivalDate, &a.CreatedAt)
 	})
 	if err != nil {
 		return nil, err
@@ -37,10 +37,10 @@ func (r *Repository) CreateFirewoodArrival(ctx context.Context, orgID int64, sup
 
 func (r *Repository) GetFirewoodArrivals(ctx context.Context, orgID int64, limit, offset int, search ...string) ([]domain.FirewoodArrival, error) {
 	rows, err := r.db.Query(ctx, `
-		SELECT fa.id, fa.supplier_id, fa.carrier_id, fa.truck_number, fa.volume_m3, to_char(fa.arrival_date, 'YYYY-MM-DD'), fa.created_at
+		SELECT fa.id, fa.batch_number, fa.supplier_id, fa.carrier_id, fa.truck_number, fa.volume_m3, to_char(fa.arrival_date, 'YYYY-MM-DD'), fa.created_at
 		FROM firewood_arrivals fa
 		WHERE fa.organization_id = $1
-			AND ($4 = '' OR ('Дрова №' || fa.id::text) ILIKE $4 OR fa.truck_number ILIKE $4
+			AND ($4 = '' OR ('Дрова №' || fa.batch_number::text) ILIKE $4 OR fa.truck_number ILIKE $4
 				OR EXISTS (
 					SELECT 1 FROM contractors c
 					WHERE c.organization_id = fa.organization_id
@@ -54,7 +54,7 @@ func (r *Repository) GetFirewoodArrivals(ctx context.Context, orgID int64, limit
 	out := make([]domain.FirewoodArrival, 0)
 	for rows.Next() {
 		var a domain.FirewoodArrival
-		if err := rows.Scan(&a.ID, &a.SupplierID, &a.CarrierID, &a.TruckNumber, &a.VolumeM3, &a.ArrivalDate, &a.CreatedAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.BatchNumber, &a.SupplierID, &a.CarrierID, &a.TruckNumber, &a.VolumeM3, &a.ArrivalDate, &a.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -102,7 +102,7 @@ const firewoodStockQuery = `WITH adjustments AS (
 
 func (r *Repository) DeleteFirewoodArrival(ctx context.Context, orgID int64, id int64) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
-		if err := lockOrgShare(ctx, tx, orgID); err != nil {
+		if err := r.lockNumbering(ctx, tx, orgID); err != nil {
 			return err
 		}
 		if err := lockFirewood(ctx, tx, orgID); err != nil {
@@ -126,7 +126,7 @@ func (r *Repository) DeleteFirewoodArrival(ctx context.Context, orgID int64, id 
 	})
 }
 
-func (r *Repository) SetFirewoodStock(ctx context.Context, orgID int64, target domain.FirewoodStock, actorID int64) error {
+func (r *Repository) SetFirewoodStock(ctx context.Context, orgID int64, target domain.FirewoodStock, actorID int64, reason string) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
 		if err := lockOrgShare(ctx, tx, orgID); err != nil {
 			return err
@@ -141,9 +141,17 @@ func (r *Repository) SetFirewoodStock(ctx context.Context, orgID int64, target d
 		if target == *current {
 			return nil
 		}
+		name, role, err := adjustmentAuthor(ctx, tx, orgID, actorID)
+		if err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `INSERT INTO firewood_stock_adjustments
-			(organization_id, raw_delta_m3, split_delta_m3, round_delta_m3, created_by) VALUES ($1, $2,$3,$4,$5)`,
-			orgID, target.RawM3-current.RawM3, target.SplitM3-current.SplitM3, target.RoundM3-current.RoundM3, actorID)
+			(organization_id, raw_delta_m3, split_delta_m3, round_delta_m3, created_by,
+			 raw_before_m3, split_before_m3, round_before_m3, author_name, author_role, reason)
+			VALUES ($1, $2::numeric-$6::numeric, $3::numeric-$7::numeric, $4::numeric-$8::numeric, $5,
+			 $6, $7, $8, $9, $10, $11)`,
+			orgID, target.RawM3, target.SplitM3, target.RoundM3, actorID,
+			current.RawM3, current.SplitM3, current.RoundM3, name, role, reason)
 		return err
 	})
 }

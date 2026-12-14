@@ -165,19 +165,12 @@ func (s *PDFService) BuildOrderPDF(ctx context.Context, orgID, orderID int64) (*
 	}
 
 	client, err := s.repo.GetContractorName(ctx, orgID, order.ContractorID)
-	if err != nil || strings.TrimSpace(client) == "" {
-		client = fmt.Sprintf("Клиент №%d", order.ContractorID)
+	if err != nil {
+		client = ""
 	}
-	author := "Не указан"
-	if order.MasterID > 0 {
-		author = fmt.Sprintf("Сотрудник №%d", order.MasterID)
-	}
-	if u, err := s.repo.GetUserByID(ctx, order.MasterID); err == nil {
-		if name := strings.TrimSpace(u.DisplayName); name != "" && name != "." {
-			author = name
-		} else if username := strings.TrimLeft(strings.TrimSpace(u.TGUsername), "@"); username != "" {
-			author = "@" + username
-		}
+	author, err := s.repo.GetOrderAuthor(ctx, orgID, orderID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, &PDFError{Stage: "ответственный за заказ", Err: err}
 	}
 
 	payments, err := s.repo.GetOrderPayments(ctx, orgID, orderID)
@@ -188,18 +181,11 @@ func (s *PDFService) BuildOrderPDF(ctx context.Context, orgID, orderID int64) (*
 	if err != nil {
 		return nil, &PDFError{Stage: "организация", Err: err}
 	}
-	company, info := strings.TrimSpace(org.Name), strings.TrimSpace(org.CompanyInfo)
-	if company == "" {
-		company = s.company
-	}
-	if info == "" {
-		info = s.info
-	}
-	data, err := s.renderWith(s.active, order, lines, client, author, payments.PaidAmount, company, info)
+	data, err := s.renderWith(s.active, order, lines, client, pdfResponsible(author), payments.PaidAmount, org.Name, org.CompanyInfo)
 	if err != nil {
 		return nil, &PDFError{Stage: "вёрстка", Err: err}
 	}
-	number := documentOrderNumber(order)
+	number := order.OrderNumber
 	return &OrderPDF{Data: data, Filename: PDFFileName(number), OrderCreatedAt: order.CreatedAt, OrderNumber: number, OrganizationID: orgID}, nil
 }
 
@@ -245,13 +231,6 @@ func fitText(pdf *fpdf.Fpdf, style, text string, maxW, size float64) string {
 	return string(r) + "…"
 }
 
-func documentOrderNumber(order *domain.Order) int64 {
-	if order.OrderNumber != 0 {
-		return order.OrderNumber
-	}
-	return order.ID
-}
-
 func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domain.OrderLine, client, author string, paid float64, company, info string) (data []byte, err error) {
 	// Библиотека может паниковать на «неудобных» шрифтах: превращаем панику в обычную ошибку.
 	defer func() {
@@ -259,6 +238,24 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 			data, err = nil, fmt.Errorf("паника библиотеки PDF: %v", rec)
 		}
 	}()
+
+	// Очищаем все внешние строки до метаданных, измерения и переноса текста.
+	// Данные из БД и настроек могут быть старше правил валидации.
+	clean := func(value string) string { return strings.TrimSpace(domain.SanitizePDFText(value)) }
+	company, info = clean(company), clean(info)
+	if company == "" {
+		company = clean(s.company)
+	}
+	if info == "" {
+		info = clean(s.info)
+	}
+	client, author = clean(client), clean(author)
+	if client == "" {
+		client = "Имя клиента недоступно"
+	}
+	if author == "" {
+		author = "Не указан"
+	}
 
 	pdf := fpdf.New("P", "mm", "A4", "")
 	pdf.AliasNbPages("") // до добавления шрифтов: так задумано в библиотеке для UTF-8 шрифтов
@@ -269,11 +266,11 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	}
 	pdf.SetMargins(marginX, 15, marginX)
 	pdf.SetAutoPageBreak(false, 0)
-	pdf.SetTitle(fmt.Sprintf("Накладная № %d", documentOrderNumber(order)), true)
+	pdf.SetTitle(fmt.Sprintf("Накладная № %d", order.OrderNumber), true)
 	pdf.SetAuthor(company, true)
 	pdf.SetCreator("Лесопилка", true)
 
-	footerLeft := fmt.Sprintf("Накладная № %d · %s", documentOrderNumber(order), company)
+	footerLeft := fmt.Sprintf("Накладная № %d · %s", order.OrderNumber, company)
 	if info != "" {
 		footerLeft += " · " + strings.Join(strings.Fields(info), " ")
 	}
@@ -294,7 +291,7 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	// ----- шапка -----
 	pdf.SetTextColor(30, 30, 30)
 	pdf.SetFont(fontName, "B", 16)
-	pdf.CellFormat(contentW, 8, fmt.Sprintf("ТОВАРНАЯ НАКЛАДНАЯ № %d", documentOrderNumber(order)), "", 1, "C", false, 0, "")
+	pdf.CellFormat(contentW, 8, fmt.Sprintf("ТОВАРНАЯ НАКЛАДНАЯ № %d", order.OrderNumber), "", 1, "C", false, 0, "")
 	date := order.CreatedAt.In(time.Local).Format("02.01.2006")
 	pdf.SetFont(fontName, "", 10)
 	pdf.CellFormat(contentW, 6, "от "+date, "", 1, "C", false, 0, "")
@@ -336,9 +333,9 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	}
 	kv("Поставщик:", supplier)
 	kv("Покупатель:", client)
-	kv("Основание:", fmt.Sprintf("Заказ (заявка) № %d от %s", documentOrderNumber(order), date))
+	kv("Основание:", fmt.Sprintf("Заказ (заявка) № %d от %s", order.OrderNumber, date))
 	kv("Ответственный:", author)
-	kv("Примечание:", order.Notes)
+	kv("Примечание:", clean(order.Notes))
 	pdf.Ln(4)
 
 	// ----- таблица -----
@@ -370,7 +367,7 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	}
 	for i, l := range lines {
 		pdf.SetFont(fontName, "", 9)
-		titleLines := pdf.SplitText(itemTitle(l), tableCols[1].w)
+		titleLines := pdf.SplitText(clean(itemTitle(l)), tableCols[1].w)
 		rowH := max(rowH, 2+4*float64(len(titleLines)))
 		if pdf.GetY()+rowH > bottomY {
 			pdf.AddPage()

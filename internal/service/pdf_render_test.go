@@ -2,12 +2,64 @@ package service
 
 import (
 	"bytes"
+	"compress/zlib"
+	"encoding/binary"
 	"fmt"
+	"io"
 	"testing"
 	"time"
+	"unicode/utf16"
 
 	"telegram-mini-app/internal/domain"
 )
+
+func TestRenderLegacyOrderPDF(t *testing.T) {
+	dir := findFontDir()
+	if dir == "" {
+		t.Skip("шрифты DejaVu не найдены (задайте PDF_FONT_DIR)")
+	}
+	s := &PDFService{}
+	s.initFonts(dir)
+	if s.active == nil {
+		t.Fatal(s.fontErr)
+	}
+	order := sampleOrder()
+	order.Notes = "Погрузка🪵\x00☀️"
+	lines := sampleLines()
+	lines[0].Species, lines[0].Grade = "Со🌲сна", "А✅"
+	author := pdfResponsible(&domain.User{DisplayName: "Иван 👷 Фёдоров", TGUsername: "foreman", Role: domain.RoleMaster})
+	data, err := s.renderWith(s.active, order, lines, "Клиент🚚", author, 0, "Лес🔥", "И\u200dНН 123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Ищем только в потоке первой страницы, исключая двоичные файлы шрифтов.
+	_, tail, ok := bytes.Cut(data, []byte("stream\n"))
+	if !ok {
+		t.Fatal("не найден поток страницы PDF")
+	}
+	reader, err := zlib.NewReader(bytes.NewReader(tail))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	page, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// fpdf записывает текст страницы в UTF-16BE.
+	for text, want := range map[string]int{
+		"Ответственный:": 1, "Иван Фёдоров": 2, "foreman": 0, "@": 0,
+		"Сосна": 1, "сорт А": 1, "Погрузка": 1, "Клиент": 1, "ИНН 123": 3,
+	} {
+		var encoded bytes.Buffer
+		if err := binary.Write(&encoded, binary.BigEndian, utf16.Encode([]rune(text))); err != nil {
+			t.Fatal(err)
+		}
+		if got := bytes.Count(page, encoded.Bytes()); got != want {
+			t.Errorf("текст %q встречается в PDF %d раз, ожидалось %d", text, got, want)
+		}
+	}
+}
 
 // Проверяет, что накладная реально собирается (включая перенос на вторую страницу).
 // Нужны шрифты DejaVu: в образе они ставятся через apk, локально задайте PDF_FONT_DIR.

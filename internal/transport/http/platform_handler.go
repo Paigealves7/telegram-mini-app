@@ -6,6 +6,7 @@ import (
 
 	"telegram-mini-app/internal/domain"
 	"telegram-mini-app/internal/repository"
+	"telegram-mini-app/internal/service"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -17,7 +18,7 @@ type poolStats struct {
 	Max      int32 `json:"max_connections"`
 }
 
-func platformOverview(repo *repository.Repository, db *pgxpool.Pool, startedAt time.Time, botUsername string) http.HandlerFunc {
+func platformOverview(repo *repository.Repository, db *pgxpool.Pool, startedAt time.Time, botUsername string, backups *service.BackupService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		overview, err := repo.GetPlatformOverview(r.Context())
@@ -28,9 +29,13 @@ func platformOverview(repo *repository.Repository, db *pgxpool.Pool, startedAt t
 		overview.UptimeSeconds = int64(time.Since(startedAt) / time.Second)
 		out := struct {
 			*domain.PlatformOverview
-			DBPool      *poolStats `json:"db_pool,omitempty"`
-			BotUsername string     `json:"bot_username,omitempty"`
-		}{PlatformOverview: overview, BotUsername: botUsername}
+			Backups     service.BackupSnapshot `json:"backups"`
+			DBPool      *poolStats             `json:"db_pool,omitempty"`
+			BotUsername string                 `json:"bot_username,omitempty"`
+		}{PlatformOverview: overview, BotUsername: botUsername, Backups: backups.Snapshot()}
+		if len(out.Backups.History) > 14 {
+			out.Backups.History = out.Backups.History[:14]
+		}
 		if db != nil {
 			stat := db.Stat()
 			out.DBPool = &poolStats{Acquired: stat.AcquiredConns(), Idle: stat.IdleConns(),

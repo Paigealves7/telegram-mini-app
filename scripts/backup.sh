@@ -7,6 +7,11 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1090
 source "${BACKUP_ENV:-$DIR/backup.env}"
 
+# После перехода на встроенные бэкапы старый cron завершается без дампа и уведомлений.
+if [[ "${LEGACY_BACKUP_DISABLED:-0}" == "1" ]]; then
+  exit 0
+fi
+
 : "${BACKUP_DIR:=/var/backups/sawmill}"
 : "${DB_CONTAINER:=sawmill_db}"
 : "${DB_USER:=postgres}"
@@ -97,4 +102,6 @@ fi
 SIZE_H="$(du -h "$OUT" | cut -f1)"
 COUNT="$(find "$BACKUP_DIR/daily" -name '*.dump' | wc -l | tr -d ' ')"
 echo "[$(date '+%F %T')] OK: $OUT ($SIZE_H), копий в daily: $COUNT"
-notify "✅ Бэкап Лесопилки: $SIZE_H, копий на сервере: $COUNT"
+if [[ "${TG_NOTIFY_SUCCESS:-0}" == "1" ]]; then
+  notify "✅ Бэкап Лесопилки: $SIZE_H, копий на сервере: $COUNT"
+fi

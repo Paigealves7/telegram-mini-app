@@ -72,3 +72,23 @@ func TestItemTitle(t *testing.T) {
 		t.Errorf("itemTitle(empty) = %q", got)
 	}
 }
+
+func TestPDFResponsible(t *testing.T) {
+	for _, tc := range []struct {
+		user *domain.User
+		want string
+	}{
+		{&domain.User{DisplayName: "  Фёдор 👷🏾‍♂️  Иванов\n", TGUsername: "foreman", Role: domain.RoleMaster}, "Фёдор Иванов"},
+		{&domain.User{DisplayName: "Әлиә Ҡасимова @boss", Role: domain.RoleManager}, "Әлиә Ҡасимова"},
+		{&domain.User{DisplayName: "Илья", TGUsername: "ilya"}, "Илья"},
+		{&domain.User{DisplayName: "Петрова-Соколова"}, "Петрова-Соколова"},
+		{&domain.User{DisplayName: "@foreman", TGUsername: "foreman", Role: domain.RoleMaster}, "Мастер"},
+		{&domain.User{DisplayName: ".🔥", TGUsername: "boss", Role: domain.RoleManager}, "Руководитель"},
+		{&domain.User{Username: "tg_123", TGUsername: "boss", Role: domain.RoleManager}, "Руководитель"},
+		{nil, "Не указан"},
+	} {
+		if got := pdfResponsible(tc.user); got != tc.want {
+			t.Errorf("pdfResponsible(%+v) = %q, ожидалось %q", tc.user, got, tc.want)
+		}
+	}
+}

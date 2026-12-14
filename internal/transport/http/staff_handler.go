@@ -3,6 +3,7 @@ package http
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -16,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// StaffHandler: управление сотрудниками. Все маршруты доступны только руководителю (см. router.go).
+// StaffHandler управляет сотрудниками через маршруты руководителя и супер-админа.
 type StaffHandler struct {
 	repo *repository.Repository
 }
@@ -34,6 +35,7 @@ type staffItem struct {
 	TGUser       string      `json:"tg_username"` // @username без «@»
 	CreatedAt    time.Time   `json:"created_at"`
 	IsSuperAdmin bool        `json:"is_super_admin"`
+	IsActive     bool        `json:"is_active"`
 }
 
 func (h *StaffHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -41,7 +43,7 @@ func (h *StaffHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.list(w, r, orgID)
+	h.list(w, r, orgID, false)
 }
 
 func (h *StaffHandler) ListAdminMembers(w http.ResponseWriter, r *http.Request) {
@@ -53,18 +55,20 @@ func (h *StaffHandler) ListAdminMembers(w http.ResponseWriter, r *http.Request) 
 		adminResult(w, r, "не удалось получить организацию", err)
 		return
 	}
-	h.list(w, r, orgID)
+	h.list(w, r, orgID, true)
 }
 
-func (h *StaffHandler) list(w http.ResponseWriter, r *http.Request, orgID int64) {
-	users, err := h.repo.ListUsers(r.Context(), orgID)
+func (h *StaffHandler) list(w http.ResponseWriter, r *http.Request, orgID int64, includeInactive bool) {
+	users, err := h.repo.ListOrganizationMembers(r.Context(), orgID, includeInactive)
 	if err != nil {
 		serverError(w, r, "не удалось получить список сотрудников", err)
 		return
 	}
 	out := make([]staffItem, 0, len(users))
 	for _, u := range users {
-		out = append(out, newStaffItem(&u))
+		item := newStaffItem(&u.User)
+		item.IsActive = u.IsActive
+		out = append(out, item)
 	}
 	pdfWriteJSON(w, http.StatusOK, out)
 }
@@ -74,7 +78,43 @@ func newStaffItem(u *domain.User) staffItem {
 	if strings.HasPrefix(u.PasswordHash, tgPasswordPrefix) {
 		kind = "telegram"
 	}
-	return staffItem{ID: u.ID, Username: u.Username, Role: u.Role, Kind: kind, Name: u.DisplayName, TGUser: u.TGUsername, CreatedAt: u.CreatedAt, IsSuperAdmin: u.IsSuperAdmin()}
+	return staffItem{ID: u.ID, Username: u.Username, Role: u.Role, Kind: kind, Name: u.DisplayName, TGUser: u.TGUsername, CreatedAt: u.CreatedAt, IsSuperAdmin: u.IsSuperAdmin(), IsActive: true}
+}
+
+func (h *StaffHandler) UpdateAdminMember(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := adminID(w, r)
+	if !ok {
+		return
+	}
+	userID, ok := recordID(w, r, "userID")
+	if !ok {
+		return
+	}
+	var req struct {
+		Role     *domain.Role `json:"role"`
+		IsActive *bool        `json:"is_active"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF || (req.Role == nil && req.IsActive == nil) {
+		http.Error(w, "укажите роль или статус сотрудника", http.StatusBadRequest)
+		return
+	}
+	if req.Role != nil && *req.Role != domain.RoleManager && *req.Role != domain.RoleMaster && *req.Role != domain.RoleWorker {
+		http.Error(w, "недопустимая роль сотрудника", http.StatusBadRequest)
+		return
+	}
+	role, active, err := h.repo.UpdateAdminMember(r.Context(), orgID, userID, req.Role, req.IsActive)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		http.Error(w, "сотрудник не найден в лесопилке", http.StatusNotFound)
+	case err != nil:
+		adminResult(w, r, "не удалось обновить сотрудника", err)
+	default:
+		actor, _ := currentUser(r)
+		log.Printf("STAFF: пользователь %d изменил доступ сотрудника %d в организации %d (роль %s, активен %t)", actor.UserID, userID, orgID, role, active)
+		pdfWriteJSON(w, http.StatusOK, map[string]any{"id": userID, "role": role, "is_active": active})
+	}
 }
 
 func (h *StaffHandler) CreateAdminWebUser(w http.ResponseWriter, r *http.Request) {

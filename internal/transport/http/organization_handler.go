@@ -64,7 +64,7 @@ func (h OrganizationHandler) AcceptInvite(w http.ResponseWriter, r *http.Request
 		pdfWriteJSON(w, http.StatusOK, org)
 	case errors.Is(err, repository.ErrInviteNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, repository.ErrDeletedUser), errors.Is(err, repository.ErrOrganizationNotFound):
+	case errors.Is(err, repository.ErrDeletedUser), errors.Is(err, repository.ErrMemberInactive), errors.Is(err, repository.ErrOrganizationNotFound):
 		http.Error(w, err.Error(), http.StatusForbidden)
 	case errors.Is(err, repository.ErrInviteUnavailable):
 		http.Error(w, err.Error(), http.StatusConflict)
@@ -261,6 +261,9 @@ func readOrganizationRequest(w http.ResponseWriter, r *http.Request) (organizati
 	var req organizationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "некорректное тело запроса", http.StatusBadRequest)
+		return req, false
+	}
+	if !validPDFText(w, req.Name, req.CompanyInfo) {
 		return req, false
 	}
 	req.Name = strings.TrimSpace(req.Name)

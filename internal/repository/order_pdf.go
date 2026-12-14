@@ -4,13 +4,39 @@ import (
 	"context"
 
 	"telegram-mini-app/internal/domain"
+
+	"github.com/jackc/pgx/v5"
 )
+
+// GetOrderAuthor возвращает автора заказа, пока он мастер или руководитель
+// именно этой организации. Закрывающий продажу и получатель PDF могут отличаться.
+func (r *Repository) GetOrderAuthor(ctx context.Context, orgID, orderID int64) (*domain.User, error) {
+	const q = `
+		SELECT u.id, u.username, u.display_name, COALESCE(m.role::text, '')
+		FROM orders o
+		JOIN users u ON u.id = o.master_id
+		LEFT JOIN organization_members m ON m.organization_id = o.organization_id AND m.user_id = o.master_id
+		WHERE o.organization_id = $1 AND o.id = $2`
+	var author domain.User
+	if err := r.db.QueryRow(ctx, q, orgID, orderID).Scan(&author.ID, &author.Username, &author.DisplayName, &author.Role); err != nil {
+		return nil, err
+	}
+	// Как в availableOrganizations: у супер-админа без явного членства
+	// роль руководителя. Логин нужен только для проверки этого исключения.
+	if author.Role == "" && author.IsSuperAdmin() {
+		author.Role = domain.RoleManager
+	}
+	if author.Role != domain.RoleManager && author.Role != domain.RoleMaster {
+		return nil, pgx.ErrNoRows
+	}
+	return &author, nil
+}
 
 // GetOrderLines возвращает позиции заказа с названием и размерами досок.
 // LEFT JOIN + COALESCE: накладная строится, даже если доска когда-то пропала со склада.
 func (r *Repository) GetOrderLines(ctx context.Context, orgID int64, orderID int64) ([]domain.OrderLine, error) {
 	const q = `
-		SELECT ob.board_id,
+		SELECT COALESCE(b.id, 0), COALESCE(b.position_number, 0),
 		       COALESCE(b.species, ''), COALESCE(b.grade, ''),
 		       COALESCE(b.height_mm, 0), COALESCE(b.width_mm, 0), COALESCE(b.length_mm, 0),
 		       ob.count, COALESCE(ob.volume_m3, 0), COALESCE(ob.price, 0)
@@ -28,7 +54,7 @@ func (r *Repository) GetOrderLines(ctx context.Context, orgID int64, orderID int
 	var lines []domain.OrderLine
 	for rows.Next() {
 		var l domain.OrderLine
-		if err := rows.Scan(&l.BoardID, &l.Species, &l.Grade, &l.HeightMM, &l.WidthMM, &l.LengthMM, &l.Count, &l.VolumeM3, &l.Price); err != nil {
+		if err := rows.Scan(&l.BoardID, &l.PositionNumber, &l.Species, &l.Grade, &l.HeightMM, &l.WidthMM, &l.LengthMM, &l.Count, &l.VolumeM3, &l.Price); err != nil {
 			return nil, err
 		}
 		lines = append(lines, l)

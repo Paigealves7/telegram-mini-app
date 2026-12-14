@@ -18,6 +18,7 @@ var (
 	ErrInviteUnavailable              = errors.New("приглашение отозвано, просрочено или исчерпано")
 	ErrInviteCredentials              = errors.New("указанный логин недоступен или пароль неверен")
 	ErrOrganizationMemberExists       = errors.New("пользователь уже состоит в этой лесопилке")
+	ErrMemberInactive                 = errors.New("доступ к этой лесопилке отключён администратором")
 	ErrWebUserNotFound                = errors.New("укажите пароль для нового веб-аккаунта")
 	ErrWebUserProtected               = errors.New("эта операция недоступна для выбранного аккаунта")
 )
@@ -69,6 +70,31 @@ func scanOrganization(row pgx.Row) (*domain.Organization, error) {
 
 func (r *Repository) lockOrgExclusive(ctx context.Context, tx pgx.Tx, orgID int64) (*domain.Organization, error) {
 	return scanOrganization(tx.QueryRow(ctx, `SELECT `+organizationColumns+` FROM organizations WHERE id = $1 FOR UPDATE`, orgID))
+}
+
+// До чтения MAX и блокировок склада берём FOR UPDATE, а не повышаем FOR SHARE.
+// Номера выделяются по фактическому хвосту в следующем запросе транзакции.
+func (r *Repository) lockNumbering(ctx context.Context, tx pgx.Tx, orgID int64) error {
+	org, err := r.lockOrgExclusive(ctx, tx, orgID)
+	if err != nil {
+		return err
+	}
+	if !org.IsActive {
+		return ErrOrganizationNotFound
+	}
+	return nil
+}
+
+func (r *Repository) beginNumberedWrite(ctx context.Context, orgID int64) (pgx.Tx, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.lockNumbering(ctx, tx, orgID); err != nil {
+		_ = tx.Rollback(ctx)
+		return nil, err
+	}
+	return tx, nil
 }
 
 func (r *Repository) CreateOrganization(ctx context.Context, name, companyInfo string, isDemo bool, subscription ...domain.SubscriptionChange) (*domain.Organization, error) {
@@ -208,7 +234,7 @@ func (r *Repository) GetPlatformOverview(ctx context.Context) (*domain.PlatformO
 func (r *Repository) ListUserOrganizations(ctx context.Context, userID int64) ([]domain.UserOrganization, error) {
 	rows, err := r.db.Query(ctx, `SELECT o.id AS organization_id, o.name, o.company_info, o.is_demo, o.is_active, o.paid_until, m.role
 		FROM organization_members m JOIN organizations o ON o.id = m.organization_id
-		WHERE m.user_id = $1 AND o.is_active = TRUE ORDER BY o.id`, userID)
+		WHERE m.user_id = $1 AND m.is_active AND o.is_active ORDER BY o.id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -218,11 +244,22 @@ func (r *Repository) ListUserOrganizations(ctx context.Context, userID int64) ([
 func (r *Repository) GetUserOrganizationRole(ctx context.Context, orgID, userID int64) (domain.Role, error) {
 	var role domain.Role
 	err := r.db.QueryRow(ctx, `SELECT m.role FROM organization_members m JOIN organizations o ON o.id = m.organization_id
-		WHERE m.organization_id = $1 AND m.user_id = $2 AND o.is_active = TRUE`, orgID, userID).Scan(&role)
+		WHERE m.organization_id = $1 AND m.user_id = $2 AND m.is_active AND o.is_active`, orgID, userID).Scan(&role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrOrganizationMembershipNotFound
 	}
 	return role, err
+}
+
+// UpdateAdminMember меняет только переданные поля, включая членство в отключённой лесопилке.
+func (r *Repository) UpdateAdminMember(ctx context.Context, orgID, userID int64, role *domain.Role, active *bool) (domain.Role, bool, error) {
+	var newRole domain.Role
+	var newActive bool
+	err := r.db.QueryRow(ctx, `UPDATE organization_members
+		SET role = COALESCE($3::role, role), is_active = COALESCE($4::boolean, is_active)
+		WHERE organization_id = $1 AND user_id = $2
+		RETURNING role, is_active`, orgID, userID, role, active).Scan(&newRole, &newActive)
+	return newRole, newActive, err
 }
 
 func (r *Repository) AddOrganizationMember(ctx context.Context, orgID, userID int64, role domain.Role) error {
@@ -374,10 +411,14 @@ func (r *Repository) AcceptInvite(ctx context.Context, codeHash string, userID i
 	if err := consumeInvite(ctx, tx, invite); err != nil {
 		return nil, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, $3)
-		ON CONFLICT (organization_id, user_id) DO UPDATE SET role = EXCLUDED.role`, orgID, userID, membership.Role)
+	tag, err := tx.Exec(ctx, `INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, $3)
+		ON CONFLICT (organization_id, user_id) DO UPDATE SET role = EXCLUDED.role
+		WHERE organization_members.is_active`, orgID, userID, membership.Role)
 	if err != nil {
 		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, ErrMemberInactive
 	}
 	if _, err := tx.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1 AND role = 'pending'`, userID, membership.Role); err != nil {
 		return nil, err

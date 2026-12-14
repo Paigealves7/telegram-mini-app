@@ -19,3 +19,5 @@ docker-compose.yml
 
 backup_*.sql
 *.dump
+*.sql.gz
+scripts/backup.env

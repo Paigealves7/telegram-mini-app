@@ -27,6 +27,7 @@ services:
       - ./migrations/000012_organizations.up.sql:/docker-entrypoint-initdb.d/12_organizations.sql
       - ./migrations/000013_invite_code.up.sql:/docker-entrypoint-initdb.d/13_invite_code.sql
       - ./migrations/000014_subscriptions_and_demo.up.sql:/docker-entrypoint-initdb.d/14_subscriptions_and_demo.sql
+      - ./migrations/000015_numbering_and_stock_history.up.sql:/docker-entrypoint-initdb.d/15_numbering_and_stock_history.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d telegram-mini-app_db"]
       interval: 5s
@@ -37,6 +38,19 @@ services:
       options:
         max-size: "10m" # без ограничения логи Docker со временем забивают диск
         max-file: "3"
+
+  # Обновляет и существующий том с миграциями 1–15.
+  member-migration:
+    image: postgres:15-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD не задан в .env}
+      PGOPTIONS: "-c lock_timeout=15s"
+    volumes:
+      - ./migrations/000016_member_active.up.sql:/migration.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/migration.sql"]
 
   app:
     build:
@@ -49,6 +63,8 @@ services:
       - "8080:8080"
     environment:
       PORT: 8080
+      BACKUP_DIR: ${BACKUP_DIR:-/var/backups/sawmill}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD не задан в .env}@postgres:5432/telegram-mini-app_db?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET не задан в .env}
       SUPER_ADMIN_IDS: ${SUPER_ADMIN_IDS:-2,tg_1157708667}
@@ -65,7 +81,11 @@ services:
       # Шапка накладной
       COMPANY_NAME: ${COMPANY_NAME:-Лесопилка}
       COMPANY_INFO: ${COMPANY_INFO:-}
+    volumes:
+      - sawmill_backups:${BACKUP_DIR:-/var/backups/sawmill}
     depends_on:
+      member-migration:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     healthcheck:
@@ -83,3 +103,4 @@ services:
 
 volumes:
   pgdata:
+  sawmill_backups:

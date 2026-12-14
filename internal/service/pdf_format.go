@@ -11,6 +11,31 @@ import (
 	"telegram-mini-app/internal/domain"
 )
 
+// В display_name Telegram сохраняет имя и фамилию вместе. Убираем ник,
+// даже если его вписали прямо в имя, и не печатаем технический логин.
+func pdfResponsible(user *domain.User) string {
+	if user == nil {
+		return "Не указан"
+	}
+	var parts []string
+	for _, part := range strings.Fields(domain.SanitizePDFText(user.DisplayName)) {
+		if !strings.ContainsRune(part, '@') && strings.IndexFunc(part, unicode.IsLetter) >= 0 {
+			parts = append(parts, part)
+		}
+	}
+	if len(parts) != 0 {
+		return strings.Join(parts, " ")
+	}
+	switch user.Role {
+	case domain.RoleManager:
+		return "Руководитель"
+	case domain.RoleMaster:
+		return "Мастер"
+	default:
+		return "Не указан"
+	}
+}
+
 // groupThousands: "1234567" -> "1 234 567".
 func groupThousands(s string) string {
 	n := len(s)
@@ -64,7 +89,14 @@ func itemTitle(l domain.OrderLine) string {
 	}
 	species := strings.TrimSpace(l.Species)
 	if l.HeightMM == 0 && l.WidthMM == 0 && l.LengthMM == 0 && species == "" {
-		return fmt.Sprintf("Позиция склада №%d", l.BoardID)
+		number := l.PositionNumber
+		if number == 0 { // Старые строки без отдельного номера позиции.
+			number = l.BoardID
+		}
+		if number == 0 {
+			return "Пиломатериал без описания"
+		}
+		return fmt.Sprintf("Позиция склада №%d", number)
 	}
 	t := fmt.Sprintf("%d×%d×%d мм", l.HeightMM, l.WidthMM, l.LengthMM)
 	if species != "" {
