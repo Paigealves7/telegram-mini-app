@@ -148,7 +148,7 @@ button.li:active{background-color:rgba(255,255,255,.06)}
 .sel{position:relative}.sel::after{content:"";position:absolute;right:20px;top:50%;width:8px;height:8px;border:solid var(--t2);border-width:0 2px 2px 0;transform:translateY(-75%) rotate(45deg);pointer-events:none}.sel select{padding-right:48px;text-overflow:ellipsis}
 .num{display:flex;overflow:hidden;border:1px solid var(--line);border-radius:20px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);transition:border-color .2s,box-shadow .2s}
 .num input{flex:1;min-width:0;height:50px;padding:0 8px;border:0;border-radius:0;background:none;text-align:center;font-size:18px;font-weight:500;box-shadow:none!important}
-.num button{width:52px;border:0;background:none;color:var(--t1);font-size:20px;transition:background .2s}.num button:active{background:var(--s3)}
+.num button{display:grid;place-items:center;flex:none;width:52px;padding:0;line-height:1;border:0;background:none;color:var(--t1);font-size:20px;transition:background .2s}.num button:active{background:var(--s3)}
 .fld.half .num button{width:36px;flex:none}
 .fld.half .num input{flex:1 1 0;min-width:0;padding:0 2px;font-size:15px;font-variant-numeric:tabular-nums}
 @media(max-width:359px){.fld.half{grid-column:span 2}}
@@ -251,7 +251,7 @@ html.lite body::after{display:none}
 .btn{min-height:56px;border-radius:var(--r-btn)}.btn svg{width:24px;height:24px}
 .srch,.fld input,.fld select,.num{border-radius:var(--r-fld)}
 .srch:focus-within{box-shadow:0 0 0 3px rgba(243,230,211,.1)}
-.num button svg{width:20px;height:20px}
+.num button svg{display:block;width:20px;height:20px}
 .chip{min-height:40px;border:0;border-radius:var(--r-pill);background:var(--s2)}
 .seg{border-radius:var(--r-fld)}.sw{border-radius:var(--r-pill)}
 .srow{padding:16px;border-radius:var(--r-fld)}.panel{padding:8px var(--sp) calc(var(--bot) + 32px)}.login{padding:32px var(--sp) 28px}
