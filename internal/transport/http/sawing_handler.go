@@ -36,11 +36,9 @@ func (req *CreateSawingRequest) validate() error {
 		if utf8.RuneCountInString(b.Grade) > 64 {
 			return fmt.Errorf("доски, позиция %d: сорт может содержать до 64 символов", i+1)
 		}
-		volume, err := domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, b.Count)
-		if err != nil {
+		if err := b.NormalizeVolume(); err != nil {
 			return fmt.Errorf("доски, позиция %d: %w", i+1, err)
 		}
-		b.VolumeM3 = volume
 		if b.PricePerM3 != nil && !domain.ValidMoney(*b.PricePerM3) {
 			return fmt.Errorf("доски, позиция %d: укажите цену с точностью до копеек", i+1)
 		}

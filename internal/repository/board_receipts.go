@@ -20,11 +20,9 @@ func (r *Repository) CreateBoardReceipt(ctx context.Context, orgID int64, receip
 	}
 	for i := range receipt.Boards {
 		b := &receipt.Boards[i]
-		volume, err := domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, b.Count)
-		if err != nil {
+		if err := b.NormalizeVolume(); err != nil {
 			return err
 		}
-		b.VolumeM3 = volume
 	}
 	tx, err := r.beginNumberedWrite(ctx, orgID)
 	if err != nil {
@@ -70,9 +68,19 @@ func (r *Repository) GetBoardReceipts(ctx context.Context, orgID int64, limit, o
 			&b.Comment, &b.CreatedAt, &b.CancelledAt, &b.Boards); err != nil {
 			return nil, err
 		}
+		defaultBoardTypes(b.Boards)
 		receipts = append(receipts, b)
 	}
 	return receipts, rows.Err()
+}
+
+// Снимки, записанные до появления типа доски, могли содержать только обрезные доски.
+func defaultBoardTypes(boards []domain.Board) {
+	for i := range boards {
+		if boards[i].BoardType == "" {
+			boards[i].BoardType = domain.BoardTypeEdged
+		}
+	}
 }
 
 func (r *Repository) CancelBoardReceipt(ctx context.Context, orgID, id, userID int64) error {

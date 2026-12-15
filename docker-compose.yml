@@ -31,8 +31,14 @@ services:
       - ./migrations/000013_invite_code.up.sql:/docker-entrypoint-initdb.d/13_invite_code.sql
       - ./migrations/000014_subscriptions_and_demo.up.sql:/docker-entrypoint-initdb.d/14_subscriptions_and_demo.sql
       - ./migrations/000015_numbering_and_stock_history.up.sql:/docker-entrypoint-initdb.d/15_numbering_and_stock_history.sql
+      - ./migrations/000016_member_active.up.sql:/docker-entrypoint-initdb.d/16_member_active.sql:ro
+      - ./migrations/000017_board_receipts.up.sql:/docker-entrypoint-initdb.d/17_board_receipts.sql:ro
+      - ./migrations/000018_sawing_output.up.sql:/docker-entrypoint-initdb.d/18_sawing_output.sql:ro
+      - ./migrations/000019_board_snapshots.up.sql:/docker-entrypoint-initdb.d/19_board_snapshots.sql:ro
+      - ./migrations/000020_board_types.up.sql:/docker-entrypoint-initdb.d/20_board_types.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d telegram-mini-app_db"]
+      # Временный сервер инициализации доступен только через Unix-сокет.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d telegram-mini-app_db"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -42,7 +48,7 @@ services:
         max-size: "10m" # без ограничения логи Docker со временем забивают диск
         max-file: "3"
 
-  # Миграции 16–19 для новой БД и существующего тома с миграциями 1–15.
+  # Миграции 16–20 обновляют существующий том и допускают повторный запуск после инициализации.
   member-migration:
     image: postgres:15-alpine
     depends_on:
@@ -56,7 +62,8 @@ services:
       - ./migrations/000017_board_receipts.up.sql:/receipts.sql:ro
       - ./migrations/000018_sawing_output.up.sql:/sawing.sql:ro
       - ./migrations/000019_board_snapshots.up.sql:/snapshots.sql:ro
-    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/member.sql", "-f", "/receipts.sql", "-f", "/sawing.sql", "-f", "/snapshots.sql"]
+      - ./migrations/000020_board_types.up.sql:/board_types.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/member.sql", "-f", "/receipts.sql", "-f", "/sawing.sql", "-f", "/snapshots.sql", "-f", "/board_types.sql"]
 
   app:
     build:

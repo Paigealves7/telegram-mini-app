@@ -117,9 +117,9 @@ func TestOrderStockConflictAndCancellation(t *testing.T) {
 	for _, b := range boards {
 		// Последняя строка расходится при достаточном количестве. Первая должна откатиться.
 		if b.ID == o.Items[1].BoardID {
-			changed := b
-			changed.VolumeM3 = .45
-			check(r.UpdateBoard(ctx, 1, changed, b, 1, "Инвентаризация"))
+			// Имитируем остаток с объёмом, записанным до геометрической корректировки.
+			_, err := r.db.Exec(ctx, "UPDATE boards SET volume_m3=$1 WHERE organization_id=$2 AND id=$3", .45, 1, b.ID)
+			check(err)
 		}
 	}
 	if _, err := r.CompleteOrder(ctx, 1, o.ID, 1); !errors.Is(err, ErrStockChanged) {
@@ -140,6 +140,41 @@ func TestOrderStockConflictAndCancellation(t *testing.T) {
 	check(r.UpdateOrderStatus(ctx, 1, o.ID, domain.OrderStatusCanceled))
 	if _, err := r.GetOrderLines(ctx, 1, o.ID); !errors.Is(err, ErrOrderCanceledPDF) {
 		t.Fatalf("накладная отменённого заказа: %v", err)
+	}
+}
+
+func TestEdgedBoardAdjustmentUsesGeometry(t *testing.T) {
+	ctx, r, check, _ := stockTestDB(t)
+	check(r.SeedDemoData(ctx, 1, 2))
+	receipt := domain.BoardReceipt{UserID: 1, Boards: []domain.Board{{
+		Species: "Лиственница", Grade: "А", HeightMM: 25, WidthMM: 100, LengthMM: 3400, Count: 2,
+	}}}
+	check(r.CreateBoardReceipt(ctx, 1, &receipt))
+	expected := receipt.Boards[0]
+	// Старый клиент передаёт объём, но опускает вид доски в обоих объектах.
+	expected.BoardType, expected.VolumeM3 = "", .018
+	_, err := r.db.Exec(ctx, "UPDATE boards SET volume_m3=$1 WHERE organization_id=$2 AND id=$3", expected.VolumeM3, 1, expected.ID)
+	check(err)
+	changed := expected
+	changed.VolumeM3 = 123
+	check(r.UpdateBoard(ctx, 1, changed, expected, 1, "Инвентаризация"))
+	var boardType string
+	var volume float64
+	check(r.db.QueryRow(ctx, "SELECT board_type, volume_m3 FROM boards WHERE organization_id=$1 AND id=$2", 1, expected.ID).
+		Scan(&boardType, &volume))
+	if boardType != domain.BoardTypeEdged || volume != .017 {
+		t.Fatalf("остаток после корректировки: %s, %v м³", boardType, volume)
+	}
+
+	loss, err := r.AdjustStock(ctx, 1, "board", expected.ID, 1, "loss", "", 1)
+	check(err)
+	if *loss.AfterCount != 1 || *loss.AfterVolume != .009 {
+		t.Fatalf("остаток после списания: %d шт, %v м³", *loss.AfterCount, *loss.AfterVolume)
+	}
+	surplus, err := r.AdjustStock(ctx, 1, "board", expected.ID, 1, "surplus", "", 1, 123)
+	check(err)
+	if *surplus.AfterCount != 2 || *surplus.AfterVolume != .017 {
+		t.Fatalf("остаток после излишка: %d шт, %v м³", *surplus.AfterCount, *surplus.AfterVolume)
 	}
 }
 

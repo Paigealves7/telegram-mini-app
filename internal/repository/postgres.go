@@ -140,10 +140,15 @@ func journalSearchPattern(search []string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
 }
 
-// journalBoardDimensions используется в запросах, где у доски псевдоним b.
-const journalBoardDimensions = `(
-	b.height_mm::text ILIKE $4 OR b.width_mm::text ILIKE $4 OR b.length_mm::text ILIKE $4
-	OR concat_ws('×', b.height_mm, b.width_mm, b.length_mm) ILIKE translate($4, 'xXхХ ', '××××')
+func journalMatchesUnedged(search []string) bool {
+	return len(search) > 0 && strings.Contains("необрезная доска", strings.ToLower(strings.TrimSpace(search[0])))
+}
+
+// journalBoardMatch используется в запросах, где у доски псевдоним b.
+const journalBoardMatch = `(
+	b.height_mm::text ILIKE $4 OR NULLIF(b.width_mm, 0)::text ILIKE $4 OR b.length_mm::text ILIKE $4
+	OR concat_ws('×', b.height_mm, NULLIF(b.width_mm, 0), b.length_mm) ILIKE translate($4, 'xXхХ ', '××××')
+	OR (b.board_type = 'unedged' AND $5)
 )`
 
 // GetLogArrivals returns log arrivals and their tally items.
@@ -283,6 +288,7 @@ func (r *Repository) CreateSawingOperation(ctx context.Context, orgID int64, op 
 	}
 	op.Logs = sawedLogs
 	op.Boards = producedBoards
+	op.CalculateTotals()
 	return op, nil
 }
 
@@ -293,12 +299,10 @@ func createSawingOperationTx(ctx context.Context, tx pgx.Tx, orgID int64, op *do
 	var inputLitres, outputLitres int64
 	for i := range producedBoards {
 		b := &producedBoards[i]
-		volume, err := domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, b.Count)
-		if err != nil {
+		if err := b.NormalizeVolume(); err != nil {
 			return fmt.Errorf("%w: доски, позиция %d: %v", ErrInvalidSawing, i+1, err)
 		}
-		b.VolumeM3 = volume
-		outputLitres += domain.Litres(volume)
+		outputLitres += domain.Litres(b.VolumeM3)
 	}
 	sawingQuery := `INSERT INTO sawing_operations (organization_id, worker_id, date, batch_number)
 		VALUES ($1, $2, $3, (SELECT COALESCE(MAX(batch_number), 0) + 1 FROM sawing_operations WHERE organization_id = $1))
@@ -368,13 +372,13 @@ func createSawingOperationTx(ctx context.Context, tx pgx.Tx, orgID int64, op *do
 
 // Оба источника используют единую нумерацию под блокировкой организации.
 func insertBoardsTx(ctx context.Context, tx pgx.Tx, orgID int64, boards []domain.Board, sawingID, receiptID *int64) error {
-	const boardQuery = `INSERT INTO boards (organization_id, height_mm, width_mm, length_mm, species, grade, count, volume_m3, price_per_m3, sawing_id, receipt_id, position_number)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, (SELECT COALESCE(MAX(position_number), 0) + 1 FROM boards WHERE organization_id = $1))
+	const boardQuery = `INSERT INTO boards (organization_id, height_mm, width_mm, length_mm, species, grade, count, volume_m3, price_per_m3, sawing_id, receipt_id, board_type, position_number)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, (SELECT COALESCE(MAX(position_number), 0) + 1 FROM boards WHERE organization_id = $1))
 		RETURNING id, position_number`
 	for i := range boards {
 		b := &boards[i]
 		err := tx.QueryRow(ctx, boardQuery, orgID, b.HeightMM, b.WidthMM, b.LengthMM, b.Species, b.Grade,
-			b.Count, b.VolumeM3, b.PricePerM3, sawingID, receiptID).Scan(&b.ID, &b.PositionNumber)
+			b.Count, b.VolumeM3, b.PricePerM3, sawingID, receiptID, b.BoardType).Scan(&b.ID, &b.PositionNumber)
 		if err != nil {
 			return err
 		}
@@ -421,14 +425,14 @@ func (r *Repository) GetSales(ctx context.Context, orgID int64, limit, offset in
 				OR EXISTS (
 					SELECT 1 FROM sale_boards b
 					WHERE b.organization_id = s.organization_id AND b.sale_id = s.id
-						AND (b.species ILIKE $4 OR b.grade ILIKE $4 OR `+journalBoardDimensions+`)
+						AND (b.species ILIKE $4 OR b.grade ILIKE $4 OR `+journalBoardMatch+`)
 				)
 				OR EXISTS (
 					SELECT 1 FROM order_firewood f
 					WHERE f.organization_id = s.organization_id AND f.order_id = s.order_id
 						AND (CASE WHEN f.kind = 'split' THEN 'Дрова колотые' ELSE 'Дрова чурбаки пиленые' END) ILIKE $4
 				))
-		ORDER BY s.created_at DESC, s.id DESC LIMIT $2 OFFSET $3`, orgID, limit, offset, journalSearchPattern(search))
+		ORDER BY s.created_at DESC, s.id DESC LIMIT $2 OFFSET $3`, orgID, limit, offset, journalSearchPattern(search), journalMatchesUnedged(search))
 	if err != nil {
 		return nil, err
 	}
@@ -449,7 +453,7 @@ func (r *Repository) GetSales(ctx context.Context, orgID int64, limit, offset in
 	for i := range sales {
 		items, err := r.db.Query(ctx, `
 			SELECT id, sale_id, board_id, position_number, count, volume_m3, price,
-				species, grade, height_mm, width_mm, length_mm
+				species, grade, height_mm, width_mm, length_mm, board_type
 			FROM sale_boards WHERE organization_id = $1 AND sale_id = $2 ORDER BY id`, orgID, sales[i].ID)
 		if err != nil {
 			return nil, err
@@ -458,7 +462,7 @@ func (r *Repository) GetSales(ctx context.Context, orgID int64, limit, offset in
 		for items.Next() {
 			var item domain.SaleItem
 			if err := items.Scan(&item.ID, &item.SaleID, &item.BoardID, &item.PositionNumber, &item.Count, &item.VolumeM3, &item.Price,
-				&item.Species, &item.Grade, &item.HeightMM, &item.WidthMM, &item.LengthMM); err != nil {
+				&item.Species, &item.Grade, &item.HeightMM, &item.WidthMM, &item.LengthMM, &item.BoardType); err != nil {
 				items.Close()
 				return nil, err
 			}
@@ -519,6 +523,7 @@ func (r *Repository) createSaleTx(ctx context.Context, tx pgx.Tx, orgID int64, s
 			return err
 		}
 		if sale.OrderID == nil {
+			item.BoardType = b.BoardType
 			item.PositionNumber, item.Species, item.Grade = b.PositionNumber, b.Species, b.Grade
 			item.HeightMM, item.WidthMM, item.LengthMM = b.HeightMM, b.WidthMM, b.LengthMM
 		}
@@ -544,14 +549,14 @@ func (r *Repository) createSaleTx(ctx context.Context, tx pgx.Tx, orgID int64, s
 	}
 	const itemQuery = `
 		INSERT INTO sale_boards (organization_id, sale_id, board_id, count, volume_m3, price,
-			position_number, species, grade, height_mm, width_mm, length_mm)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			position_number, species, grade, height_mm, width_mm, length_mm, board_type)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		RETURNING id`
 	for i := range items {
 		item := &items[i]
 		item.SaleID = sale.ID
 		err := tx.QueryRow(ctx, itemQuery, orgID, sale.ID, item.BoardID, item.Count, item.VolumeM3, item.Price,
-			item.PositionNumber, item.Species, item.Grade, item.HeightMM, item.WidthMM, item.LengthMM).Scan(&item.ID)
+			item.PositionNumber, item.Species, item.Grade, item.HeightMM, item.WidthMM, item.LengthMM, item.BoardType).Scan(&item.ID)
 		if err != nil {
 			return err
 		}
@@ -604,6 +609,7 @@ func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orde
 			BoardID: it.BoardID, Count: it.Count, VolumeM3: it.VolumeM3, Price: it.Price,
 			PositionNumber: it.PositionNumber, Species: it.Species, Grade: it.Grade,
 			HeightMM: it.HeightMM, WidthMM: it.WidthMM, LengthMM: it.LengthMM,
+			BoardType: it.BoardType,
 		}
 	}
 	if err = lockFirewood(ctx, tx, orgID); err != nil {
@@ -695,8 +701,8 @@ func createOrderTx(ctx context.Context, tx pgx.Tx, orgID int64, order *domain.Or
 	}
 
 	const itemQuery = `INSERT INTO order_boards (organization_id, order_id, board_id, count, volume_m3, price,
-			position_number, species, grade, height_mm, width_mm, length_mm)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`
+			position_number, species, grade, height_mm, width_mm, length_mm, board_type)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`
 	boardIDs := make([]int64, len(items))
 	for i := range items {
 		boardIDs[i] = items[i].BoardID
@@ -719,10 +725,11 @@ func createOrderTx(ctx context.Context, tx pgx.Tx, orgID int64, order *domain.Or
 			return err
 		}
 		item.OrderID, item.VolumeM3 = order.ID, volume
+		item.BoardType = b.BoardType
 		item.PositionNumber, item.Species, item.Grade = b.PositionNumber, b.Species, b.Grade
 		item.HeightMM, item.WidthMM, item.LengthMM = b.HeightMM, b.WidthMM, b.LengthMM
 		if err := tx.QueryRow(ctx, itemQuery, orgID, order.ID, item.BoardID, item.Count, item.VolumeM3, item.Price,
-			item.PositionNumber, item.Species, item.Grade, item.HeightMM, item.WidthMM, item.LengthMM).Scan(&item.ID); err != nil {
+			item.PositionNumber, item.Species, item.Grade, item.HeightMM, item.WidthMM, item.LengthMM, item.BoardType).Scan(&item.ID); err != nil {
 			return err
 		}
 	}
@@ -786,19 +793,23 @@ func (r *Repository) GetSawingOperations(ctx context.Context, orgID int64, limit
 	rows, err := r.db.Query(ctx, `
 		SELECT so.id, so.batch_number, COALESCE(so.worker_id, 0), to_char(so.date, 'YYYY-MM-DD'), so.created_at,
 			COALESCE(NULLIF(u.display_name, ''), u.username, ''), so.produced_boards,
-			(SELECT jsonb_agg(jsonb_build_object('id', sl.id, 'sawing_id', sl.sawing_id, 'log_id', sl.log_id,
-				'count', sl.consumed_count, 'volume_m3', COALESCE(sl.consumed_volume_m3, sl.volume_m3)) ORDER BY sl.id)
-			 FROM sawed_logs sl WHERE sl.organization_id = so.organization_id AND sl.sawing_id = so.id)
+			raw.logs, raw.incomplete
 		FROM sawing_operations so LEFT JOIN users u ON u.id = so.worker_id
+		CROSS JOIN LATERAL (
+			SELECT jsonb_agg(jsonb_build_object('id', sl.id, 'sawing_id', sl.sawing_id, 'log_id', sl.log_id,
+				'count', sl.consumed_count, 'volume_m3', COALESCE(sl.consumed_volume_m3, sl.volume_m3)) ORDER BY sl.id)
+				AS logs, COUNT(*) <> COUNT(sl.consumed_count) AS incomplete
+			FROM sawed_logs sl WHERE sl.organization_id = so.organization_id AND sl.sawing_id = so.id
+		) raw
 		WHERE so.organization_id = $1
 			AND ($4 = '' OR ('Распил №' || so.batch_number::text) ILIKE $4 OR to_char(so.date, 'YYYY-MM-DD') ILIKE $4
 				OR to_char(so.date, 'DD.MM.YYYY') ILIKE $4
 				OR u.display_name ILIKE $4 OR u.username ILIKE $4 OR u.tg_username ILIKE $4
 				OR EXISTS (
-					SELECT 1 FROM jsonb_to_recordset(so.produced_boards) b(species text, height_mm int, width_mm int, length_mm int)
-					WHERE b.species ILIKE $4 OR `+journalBoardDimensions+`
+					SELECT 1 FROM jsonb_to_recordset(so.produced_boards) b(species text, height_mm int, width_mm int, length_mm int, board_type text)
+					WHERE b.species ILIKE $4 OR `+journalBoardMatch+`
 				))
-		ORDER BY so.date DESC, so.id DESC LIMIT $2 OFFSET $3`, orgID, limit, offset, journalSearchPattern(search))
+		ORDER BY so.date DESC, so.id DESC LIMIT $2 OFFSET $3`, orgID, limit, offset, journalSearchPattern(search), journalMatchesUnedged(search))
 	if err != nil {
 		return nil, err
 	}
@@ -806,16 +817,19 @@ func (r *Repository) GetSawingOperations(ctx context.Context, orgID int64, limit
 	ops := make([]domain.SawingOperation, 0)
 	for rows.Next() {
 		var op domain.SawingOperation
-		if err := rows.Scan(&op.ID, &op.BatchNumber, &op.WorkerID, &op.Date, &op.CreatedAt, &op.WorkerName, &op.Boards, &op.Logs); err != nil {
+		if err := rows.Scan(&op.ID, &op.BatchNumber, &op.WorkerID, &op.Date, &op.CreatedAt, &op.WorkerName,
+			&op.Boards, &op.Logs, &op.LogsCountIncomplete); err != nil {
 			return nil, err
 		}
+		defaultBoardTypes(op.Boards)
+		op.CalculateTotals()
 		ops = append(ops, op)
 	}
 	return ops, rows.Err()
 }
 
 func (r *Repository) GetAllBoards(ctx context.Context, orgID int64, filter domain.BoardFilter, limit, offset int) ([]domain.Board, error) {
-	query := `SELECT id, position_number, height_mm, width_mm, length_mm, species, grade, count, volume_m3, price_per_m3 FROM boards WHERE organization_id = $1 AND count > 0`
+	query := `SELECT id, position_number, height_mm, width_mm, length_mm, species, grade, count, volume_m3, price_per_m3, board_type FROM boards WHERE organization_id = $1 AND count > 0`
 
 	args := []interface{}{orgID}
 	argID := 2
@@ -860,7 +874,7 @@ func (r *Repository) GetAllBoards(ctx context.Context, orgID int64, filter domai
 		var b domain.Board
 		var price *float64
 
-		if err := rows.Scan(&b.ID, &b.PositionNumber, &b.HeightMM, &b.WidthMM, &b.LengthMM, &b.Species, &b.Grade, &b.Count, &b.VolumeM3, &price); err != nil {
+		if err := rows.Scan(&b.ID, &b.PositionNumber, &b.HeightMM, &b.WidthMM, &b.LengthMM, &b.Species, &b.Grade, &b.Count, &b.VolumeM3, &price, &b.BoardType); err != nil {
 			return nil, err
 		}
 		b.PricePerM3 = price
@@ -925,7 +939,7 @@ func (r *Repository) GetStatisticsSummary(ctx context.Context, orgID int64, star
 		UNION ALL
 		SELECT TRUE, start_date - (end_date - start_date + 1), start_date - 1 FROM bounds WHERE $4::boolean
 	), totals AS (
-		SELECT p.is_previous, arrivals.volume AS logs_arrived, production.sawed, production.produced,
+		SELECT p.is_previous, arrivals.volume AS logs_arrived, production.sawed, production.sawed_count, production.incomplete, production.produced,
 			sales.volume AS sales_volume, sales.amount AS sales_amount
 		FROM periods p
 		CROSS JOIN LATERAL (
@@ -938,12 +952,15 @@ func (r *Repository) GetStatisticsSummary(ctx context.Context, orgID int64, star
 				SELECT id, produced_boards FROM sawing_operations
 				WHERE organization_id = $1 AND date >= p.start_date AND date <= p.end_date
 			)
-			SELECT (SELECT COALESCE(SUM(COALESCE(sl.consumed_volume_m3, sl.volume_m3)), 0)
-				FROM sawed_logs sl JOIN operations so ON sl.sawing_id = so.id WHERE sl.organization_id = $1) AS sawed,
+			SELECT COALESCE(SUM(COALESCE(sl.consumed_volume_m3, sl.volume_m3)), 0) AS sawed,
+				COALESCE(SUM(sl.consumed_count), 0) AS sawed_count,
+				COUNT(*) <> COUNT(sl.consumed_count) AS incomplete,
 				CASE WHEN NOT p.is_previous THEN
-					(SELECT COALESCE(SUM(b.volume_m3), 0) FROM operations so
-					 CROSS JOIN LATERAL jsonb_to_recordset(so.produced_boards) b(volume_m3 numeric))
+					(SELECT COALESCE(SUM(b.volume_m3), 0) FROM operations op
+					 CROSS JOIN LATERAL jsonb_to_recordset(op.produced_boards) b(volume_m3 numeric))
 				END AS produced
+			FROM sawed_logs sl JOIN operations so ON sl.sawing_id = so.id
+			WHERE sl.organization_id = $1
 		) production
 		CROSS JOIN LATERAL (
 			SELECT COALESCE(SUM(s.total_volume), 0) AS volume, COALESCE(SUM(s.total_price), 0) AS amount
@@ -960,14 +977,15 @@ func (r *Repository) GetStatisticsSummary(ctx context.Context, orgID int64, star
 			COALESCE(SUM(raw_m3), 0) AS raw
 		FROM firewood_processing WHERE organization_id = $1 AND date >= $2 AND date <= $3
 	)
-	SELECT t.logs_arrived, t.sawed, t.produced, t.sales_volume, t.sales_amount,
+	SELECT t.logs_arrived, t.sawed, t.sawed_count, t.incomplete, t.produced, t.sales_volume, t.sales_amount,
 		a.volume, f.split, f.round, f.raw,
 		COALESCE(prev.logs_arrived, 0), COALESCE(prev.sawed, 0), COALESCE(prev.sales_volume, 0), COALESCE(prev.sales_amount, 0)
 	FROM totals t LEFT JOIN totals prev ON prev.is_previous
 	CROSS JOIN firewood_arrived a CROSS JOIN firewood_produced f
 	WHERE NOT t.is_previous`
 	err := r.db.QueryRow(ctx, query, orgID, startDate, endDate, withPrevious, domain.BusinessTimeZone()).Scan(
-		&stats.TotalLogsArrivedVolume, &stats.TotalLogsSawedVolume, &stats.TotalBoardsProducedVolume,
+		&stats.TotalLogsArrivedVolume, &stats.TotalLogsSawedVolume, &stats.TotalLogsSawedCount, &stats.LogsCountIncomplete,
+		&stats.TotalBoardsProducedVolume,
 		&stats.TotalSalesVolume, &stats.TotalSalesAmount,
 		&stats.FirewoodArrivedVolume, &stats.FirewoodSplitProducedVolume, &stats.FirewoodRoundProducedVolume, &stats.FirewoodRawConsumedVolume,
 		&previous.TotalLogsArrivedVolume, &previous.TotalLogsSawedVolume, &previous.TotalSalesVolume, &previous.TotalSalesAmount)
@@ -975,6 +993,7 @@ func (r *Repository) GetStatisticsSummary(ctx context.Context, orgID int64, star
 		return nil, err
 	}
 
+	stats.CalculateSawingTotals()
 	stock, err := readFirewoodStock(ctx, orgID, r.db)
 	if err != nil {
 		return nil, err
@@ -1002,7 +1021,7 @@ type orderQuerier interface {
 
 func orderItems(ctx context.Context, db orderQuerier, orgID, orderID int64) ([]domain.OrderItem, error) {
 	const query = `SELECT id, order_id, board_id, position_number, count, volume_m3, price,
-		species, grade, height_mm, width_mm, length_mm
+		species, grade, height_mm, width_mm, length_mm, board_type
 		FROM order_boards WHERE organization_id = $1 AND order_id = $2 ORDER BY id`
 	rows, err := db.Query(ctx, query, orgID, orderID)
 	if err != nil {
@@ -1013,7 +1032,7 @@ func orderItems(ctx context.Context, db orderQuerier, orgID, orderID int64) ([]d
 	items := make([]domain.OrderItem, 0)
 	for rows.Next() {
 		var i domain.OrderItem
-		if err := rows.Scan(&i.ID, &i.OrderID, &i.BoardID, &i.PositionNumber, &i.Count, &i.VolumeM3, &i.Price, &i.Species, &i.Grade, &i.HeightMM, &i.WidthMM, &i.LengthMM); err != nil {
+		if err := rows.Scan(&i.ID, &i.OrderID, &i.BoardID, &i.PositionNumber, &i.Count, &i.VolumeM3, &i.Price, &i.Species, &i.Grade, &i.HeightMM, &i.WidthMM, &i.LengthMM, &i.BoardType); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

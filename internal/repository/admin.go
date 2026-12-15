@@ -324,10 +324,18 @@ func (r *Repository) UpdateBoard(ctx context.Context, orgID int64, b, expected d
 		if err != nil {
 			return err
 		}
+		if expected.BoardType == "" {
+			expected.BoardType = old.BoardType
+		}
 		if old.Count != expected.Count || old.VolumeM3 != expected.VolumeM3 ||
-			!sameBoardGeometry(old, expected) || old.Grade != expected.Grade || !sameBoardPrice(old.PricePerM3, expected.PricePerM3) {
+			old.BoardType != expected.BoardType || !sameBoardGeometry(old, expected) ||
+			old.Grade != expected.Grade || !sameBoardPrice(old.PricePerM3, expected.PricePerM3) {
 			return ErrStockChanged
 		}
+		if b.BoardType != "" && b.BoardType != old.BoardType {
+			return fmt.Errorf("%w: для другого вида доски создайте новую позицию", ErrInvalidAmount)
+		}
+		b.BoardType = old.BoardType
 		if !sameBoardGeometry(b, old) {
 			var used bool
 			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM order_boards WHERE organization_id=$1 AND board_id=$2)
@@ -336,6 +344,19 @@ func (r *Repository) UpdateBoard(ctx context.Context, orgID int64, b, expected d
 			}
 			if used {
 				return fmt.Errorf("%w: нельзя менять породу и размеры доски из заказа или продажи. Создайте новую позицию", ErrOperationInUse)
+			}
+		}
+		switch {
+		case b.BoardType == domain.BoardTypeEdged && b.WidthMM <= 0:
+			return fmt.Errorf("%w: укажите ширину обрезной доски", ErrInvalidAmount)
+		case b.Count == 0:
+			if b.BoardType == domain.BoardTypeUnedged && b.VolumeM3 != 0 {
+				return fmt.Errorf("%w: при нулевом количестве объём тоже должен быть нулевым", ErrInvalidAmount)
+			}
+			b.VolumeM3 = 0
+		default:
+			if err := b.NormalizeVolume(); err != nil {
+				return fmt.Errorf("%w: %v", ErrInvalidAmount, err)
 			}
 		}
 		b.PositionNumber = old.PositionNumber

@@ -6,6 +6,7 @@ type OrderLine struct {
 	FirewoodKind   string
 	BoardID        int64
 	PositionNumber int64
+	BoardType      string
 	Species        string
 	Grade          string
 	HeightMM       int64

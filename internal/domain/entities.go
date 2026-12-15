@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"math/big"
 	"os"
 	"strconv"
 	"strings"
@@ -161,8 +162,9 @@ type SawedLog struct {
 type Board struct {
 	PositionNumber int64    `json:"position_number"`
 	ID             int64    `json:"id"`
+	BoardType      string   `json:"board_type"`
 	HeightMM       int      `json:"height_mm" validate:"required,gt=0"`
-	WidthMM        int      `json:"width_mm" validate:"required,gt=0"`
+	WidthMM        int      `json:"width_mm" validate:"gte=0"`
 	LengthMM       int      `json:"length_mm" validate:"required,gt=0"`
 	Species        string   `json:"species" validate:"required,max=64"`
 	Grade          string   `json:"grade"`
@@ -185,14 +187,41 @@ type BoardReceipt struct {
 }
 
 type SawingOperation struct {
-	BatchNumber int64      `json:"batch_number"`
-	ID          int64      `json:"id"`
-	WorkerID    int64      `json:"worker_id"`
-	WorkerName  string     `json:"worker_name,omitempty"`
-	Date        string     `json:"date"`
-	CreatedAt   time.Time  `json:"created_at"`
-	Logs        []SawedLog `json:"logs,omitempty"`
-	Boards      []Board    `json:"boards,omitempty"`
+	BatchNumber         int64      `json:"batch_number"`
+	ID                  int64      `json:"id"`
+	WorkerID            int64      `json:"worker_id"`
+	WorkerName          string     `json:"worker_name,omitempty"`
+	Date                string     `json:"date"`
+	CreatedAt           time.Time  `json:"created_at"`
+	Logs                []SawedLog `json:"logs,omitempty"`
+	Boards              []Board    `json:"boards,omitempty"`
+	LogsCount           int64      `json:"logs_count"`
+	LogsCountIncomplete bool       `json:"logs_count_incomplete,omitempty"`
+	LogsVolume          float64    `json:"logs_volume"`
+	BoardsVolume        float64    `json:"boards_volume"`
+	WasteVolume         float64    `json:"waste_volume"`
+	EfficiencyPercent   float64    `json:"efficiency_percent"`
+}
+
+// CalculateTotals использует фактическое списание и снимок выпуска.
+func (op *SawingOperation) CalculateTotals() {
+	var count, raw, boards int64
+	for _, l := range op.Logs {
+		count += int64(l.Count)
+		raw += Litres(l.VolumeM3)
+	}
+	for _, b := range op.Boards {
+		boards += Litres(b.VolumeM3)
+	}
+	op.LogsCount, op.LogsVolume, op.BoardsVolume = count, M3(raw), M3(boards)
+	op.WasteVolume, op.EfficiencyPercent = sawingYield(raw, boards)
+}
+
+func sawingYield(rawLitres, boardLitres int64) (wasteM3, percent float64) {
+	if rawLitres > 0 {
+		percent = float64(roundedUnits(big.NewRat(boardLitres, rawLitres), 10_000)) / 100
+	}
+	return M3(rawLitres - boardLitres), percent
 }
 
 type SaleItem struct {
@@ -203,6 +232,7 @@ type SaleItem struct {
 	Count          int     `json:"count" validate:"required,gt=0"`
 	Price          float64 `json:"price" validate:"gte=0"`
 	VolumeM3       float64 `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
+	BoardType      string  `json:"board_type"`
 	Species        string  `json:"species,omitempty"`
 	Grade          string  `json:"grade,omitempty"`
 	HeightMM       int     `json:"height_mm,omitempty"`
@@ -239,6 +269,7 @@ const (
 
 type OrderItem struct {
 	PositionNumber int64   `json:"position_number,omitempty"`
+	BoardType      string  `json:"board_type"`
 	Species        string  `json:"species"`
 	Grade          string  `json:"grade"`
 	HeightMM       int     `json:"height_mm"`
@@ -344,6 +375,10 @@ type StatisticsSummary struct {
 	TotalBoardsProducedVolume   float64               `json:"total_boards_produced_volume"`
 	TotalLogsArrivedVolume      float64               `json:"total_logs_arrived_volume"`
 	TotalLogsSawedVolume        float64               `json:"total_logs_sawed_volume"`
+	TotalLogsSawedCount         int64                 `json:"total_logs_sawed_count"`
+	LogsCountIncomplete         bool                  `json:"logs_count_incomplete,omitempty"`
+	TotalSawingWasteVolume      float64               `json:"total_sawing_waste_volume"`
+	SawingEfficiencyPercent     float64               `json:"sawing_efficiency_percent"`
 	TotalSalesVolume            float64               `json:"total_sales_volume"`
 	TotalSalesAmount            float64               `json:"total_sales_amount"`
 	FirewoodArrivedVolume       float64               `json:"firewood_arrived_volume"`
@@ -352,6 +387,12 @@ type StatisticsSummary struct {
 	FirewoodRawConsumedVolume   float64               `json:"firewood_raw_consumed_volume"`
 	FirewoodStock               FirewoodStock         `json:"firewood_stock"`
 	Previous                    *StatisticsComparison `json:"previous,omitempty"`
+}
+
+// CalculateSawingTotals взвешивает КПД по объёму сырья за весь период.
+func (s *StatisticsSummary) CalculateSawingTotals() {
+	s.TotalSawingWasteVolume, s.SawingEfficiencyPercent = sawingYield(
+		Litres(s.TotalLogsSawedVolume), Litres(s.TotalBoardsProducedVolume))
 }
 
 type StatisticsComparison struct {

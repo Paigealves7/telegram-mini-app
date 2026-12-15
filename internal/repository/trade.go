@@ -17,7 +17,7 @@ func lockBoards(ctx context.Context, tx pgx.Tx, orgID int64, ids []int64) (map[i
 		return stocks, nil
 	}
 	rows, err := tx.Query(ctx, `SELECT id, position_number, count, volume_m3,
-		COALESCE(species, ''), COALESCE(grade, ''), height_mm, width_mm, length_mm
+		COALESCE(species, ''), COALESCE(grade, ''), height_mm, width_mm, length_mm, board_type
 		FROM boards WHERE organization_id = $1 AND id = ANY($2) ORDER BY id FOR UPDATE`, orgID, ids)
 	if err != nil {
 		return nil, err
@@ -25,7 +25,7 @@ func lockBoards(ctx context.Context, tx pgx.Tx, orgID int64, ids []int64) (map[i
 	defer rows.Close()
 	for rows.Next() {
 		var b domain.Board
-		if err := rows.Scan(&b.ID, &b.PositionNumber, &b.Count, &b.VolumeM3, &b.Species, &b.Grade, &b.HeightMM, &b.WidthMM, &b.LengthMM); err != nil {
+		if err := rows.Scan(&b.ID, &b.PositionNumber, &b.Count, &b.VolumeM3, &b.Species, &b.Grade, &b.HeightMM, &b.WidthMM, &b.LengthMM, &b.BoardType); err != nil {
 			return nil, err
 		}
 		stocks[b.ID] = &b
@@ -49,11 +49,13 @@ func takeBoard(b *domain.Board, count int, expected *float64) (float64, error) {
 		return 0, ErrInsufficientStock
 	}
 	volume := domain.ItemVolume(b.Count, b.VolumeM3, count)
-	if volume <= 0 || (expected != nil && domain.Litres(*expected) != domain.Litres(volume)) {
+	litres := domain.Litres(volume)
+	remaining := domain.Litres(b.VolumeM3) - litres
+	if litres <= 0 || (count < b.Count && remaining <= 0) || (expected != nil && domain.Litres(*expected) != litres) {
 		return 0, fmt.Errorf("%w: доска №%d, проверьте объём списания", ErrStockChanged, b.PositionNumber)
 	}
 	b.Count -= count
-	b.VolumeM3 = domain.M3(domain.Litres(b.VolumeM3) - domain.Litres(volume))
+	b.VolumeM3 = domain.M3(remaining)
 	return volume, nil
 }
 

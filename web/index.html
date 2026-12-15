@@ -425,7 +425,27 @@ article.order-card{display:flex;flex-direction:column;container-type:inline-size
 .form-row-head .lnk,.form-row .lnk{padding:8px 0}
 .form-row-tools{margin-bottom:16px}
 .form-row-tools .btn{flex:1 1 auto;width:auto;min-height:42px;padding:0 12px;font-size:14px}
-#sawing-stock{grid-column:1/-1;min-width:0;display:grid;gap:10px;margin-bottom:16px}
+#sawing-stock{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:16px}
+#sawing-stock .seg{margin:0}
+#sawing-stock .seg button{min-width:0;padding:0 6px;transition:transform .1s}
+#sawing-stock .saw-pick{font-size:14px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.saw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:6px;max-height:254px;overflow:auto;overscroll-behavior:contain}
+@media(max-height:680px){.saw-grid{max-height:150px}}
+@media(min-height:900px){.saw-grid{max-height:306px}}
+.saw-cell{min-width:0;min-height:46px;padding:4px 2px;color:var(--t1);background:var(--s2);border:1px solid var(--line2);border-radius:11px;font-size:17px;font-weight:600;overflow-wrap:anywhere;transition:transform .1s}
+.saw-cell small{display:block;font-size:11px;font-weight:500}
+.saw-cell:focus-visible{outline-offset:-3px}
+.saw-cell:active{transform:scale(.97)}
+.saw-cell[aria-pressed=true]{background:var(--wood);color:var(--ink);border-color:var(--wood)}
+html.lite #sawing-stock button{transition:none}
+@media(prefers-reduced-motion:reduce){#sawing-stock button{transition:none}}
+.saw-summary{display:grid;gap:5px;padding:0 16px 14px;font-size:13px;color:var(--t2);overflow-wrap:anywhere}
+.saw-results{display:grid;gap:10px;padding:16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--s2)}
+.saw-results .pvr{flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:14px}
+#pv .saw-results b{font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.saw-results .form-error{margin:0}
+#pv [data-a=sawnext]{padding:10px 8px;font-size:14px}
+.stats-production .dl b{white-space:nowrap}
 #sawing-stock .hint{font-size:13px;line-height:1.45;margin:0}
 #sawing-stock .form-row{padding-block:8px 12px;overflow-wrap:anywhere}
 #sawing-stock .form-row-head{flex-wrap:nowrap;margin-bottom:10px}
@@ -877,6 +897,8 @@ body.noauth #subscription-banner:not([hidden]){display:none}
 #sawing-stock .fgrid{row-gap:10px}
 :is([data-form-row="receiptboard"],[data-form-row="sawnboard"]) .fld.half .num input{padding:0}
 :is([data-form-row="receiptboard"],[data-form-row="sawnboard"]) .fld input[readonly]{text-align:center;font-variant-numeric:tabular-nums}
+.board-type{margin:0 0 12px;grid-column:1/-1}
+.board-type button{min-width:0;padding:0 6px}
 @media(max-width:440px){
  .receipt-actions .btn{flex:1;padding:8px 4px;font-size:13px}
  :is([data-view="receipt"],[data-view="receipts"]) #sb .two .btn{min-width:0;padding:8px;font-size:14px}
@@ -906,8 +928,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const NF = {};
 /* Длина в метрах: 6000 -> «6 м», 4500 -> «4,5 м» */
 const lenM = mm => fmt(mm / 1000, 3) + ' м';
-/* Доска по-человечески: «Доска 50×150 · 6 м · Сосна, сорт 1» (без технических номеров) */
-const boardTitle = b => `Доска ${b.height_mm}×${b.width_mm}`;
+const isUnedged = b => b.board_type === 'unedged';
+const boardTitle = b => isUnedged(b)
+  ? `Необрезная доска · ${b.height_mm}${b.width_mm > 0 ? '×' + b.width_mm : ''} мм`
+  : `Доска ${b.height_mm}×${b.width_mm}`;
 const boardLabel = b => `${boardTitle(b)} · ${lenM(b.length_mm)} · ${b.species || 'порода не указана'}${b.grade ? ', сорт ' + b.grade : ''}`;
 const fmt = (n, d = 1) => (NF[d] || (NF[d] = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: d}))).format(+n || 0);
 const sum = (a, k) => a.reduce((s, x) => s + (+x[k] || 0), 0);
@@ -1480,15 +1504,16 @@ const journalFeeds = {
 };
 let journalState = null, journalTimer = 0;
 
-function journalCard(kind, item, title, sub, value, unit, details) {
+function journalCard(kind, item, title, sub, value, unit, details, summary = []) {
   const key = `${kind}:${item.id}`;
-  if (canSuper()) journalLinks.set(key, {kind, item, title, sub, value, unit, details});
+  if (canSuper()) journalLinks.set(key, {kind, item, title, sub, value, unit, details: [...summary, ...details]});
   const heading = li(esc(title), esc(sub), esc(value), esc(unit), canSuper() ? {a:'opdetail', d:key} : {});
-  if (!details.length) return heading;
+  const metrics = summary.length ? `<div class="saw-summary">${lines(summary)}</div>` : '';
+  if (!details.length) return heading + metrics;
   const id = 'journal-' + key.replace(':', '-');
   const expanded = journalState.expanded.get(id) ?? !!journalState.q;
   return `<div class="li journal-entry">
-    ${heading}
+    ${heading}${metrics}
     <button type="button" class="journal-toggle" data-a="jtoggle" aria-expanded="${expanded}" aria-controls="${esc(id)}">
       <span>Строк: ${details.length}</span><span>Состав <span class="journal-chevron" aria-hidden="true">▾</span></span>
     </button>
@@ -1518,13 +1543,20 @@ function jArrivals(all) {
       [...carrier, ...it.map(i => `${i.species} Ø${i.diameter_mm} × ${lenM(i.length_mm)} — ${fmt(i.count, 0)} шт (${fmt(i.volume_m3, 3)} м³)`)]);
   }) : none('Поступлений пока нет');
 }
+// До миграции 000010 точный расход в штуках не записывался.
+function sawCount(n, incomplete) {
+  if (n == null || (incomplete && !n)) return 'Нет данных';
+  return (incomplete ? 'от ' : '') + fmt(n, 0) + ' шт';
+}
 function jProduction(ops) {
   return ops.length ? tots([['Распилов', ops.length], ['Сырья, м³', fmt(tot(ops.flatMap(x => x.logs || []), x => x.volume_m3), 2)], ['Досок, м³', fmt(tot(ops.flatMap(x => x.boards || []), x => x.volume_m3), 2)]]) + byDay(ops, x => x.date, x => {
-    const inp = sum(x.logs || [], 'volume_m3'), out = sum(x.boards || [], 'volume_m3');
+    const inp = x.logs_volume ?? sum(x.logs || [], 'volume_m3'), out = x.boards_volume ?? sum(x.boards || [], 'volume_m3');
+    const count = sawCount(x.logs_count ?? sum(x.logs || [], 'count'), x.logs_count_incomplete);
     return journalCard('sawing', x, `Распил №${x.batch_number}`, x.worker_name || 'Сотрудник не указан',
-      `${fmt(out, 3)} м³`, `выход ${inp ? fmt(out / inp * 100, 0) : 0}%`,
-      [`Сырья ушло ${fmt(inp, 3)} м³${sum(x.logs || [], 'count') ? ' · ' + fmt(sum(x.logs, 'count'), 0) + ' шт' : ''}`,
-        ...(x.boards || []).map(b => `${b.height_mm}×${b.width_mm}, ${lenM(b.length_mm)}, ${b.species}${b.grade ? ', сорт ' + b.grade : ''} · ${fmt(b.count, 0)} шт · ${fmt(b.volume_m3, 3)} м³`)]);
+      sawVolume(out), `КПД ${inp ? fmt(x.efficiency_percent ?? out / inp * 100, 2) + '%' : '—'}`,
+      (x.boards || []).map(b => `${boardLabel(b)} · ${fmt(b.count, 0)} шт · ${sawVolume(b.volume_m3)}`),
+      [`Распилено · ${count} · ${sawVolume(inp)}`,
+        `Получено досок · ${sawVolume(out)}`, `Горбыль и опилки · ${sawVolume(x.waste_volume ?? inp - out)}`]);
   }) : none('Распилов пока нет');
 }
 function jSales(sales) {
@@ -1660,14 +1692,14 @@ const skey = x => {
   let k = KEYS.get(x);
   if (k === undefined) {
     k = [x.species, x.grade && 'сорт ' + x.grade,
-         x.height_mm != null ? `доска ${x.height_mm}×${x.width_mm} ${x.length_mm}` : `бревно ø${x.diameter_mm} ${x.length_mm}`,
+         x.height_mm != null ? `${boardTitle(x)} ${x.length_mm} ${lenM(x.length_mm)}` : `бревно ø${x.diameter_mm} ${x.length_mm}`,
          x.position_number && 'позиция №' + x.position_number, x.batch_number && 'партия №' + x.batch_number].filter(Boolean).join(' ').toLowerCase();
     KEYS.set(x, k);
   }
   return k;
 };
 let DEB;
-const boardGroupKey = x => JSON.stringify([x.species,x.height_mm,x.width_mm,x.length_mm,x.grade]);
+const boardGroupKey = x => JSON.stringify([x.board_type || 'edged',x.species,x.height_mm,x.width_mm,x.length_mm,x.grade]);
 const logGroupKey = x => JSON.stringify([x.arrival_id, x.species, x.length_mm]);
 const logGroupTitle = x => `Партия №${x.batch_number} · ${x.species || 'Порода не указана'} · ${lenM(x.length_mm)}`;
 function groupLogs(items = D.logs, keyFor = logGroupKey) {
@@ -1682,7 +1714,7 @@ function groupLogs(items = D.logs, keyFor = logGroupKey) {
   }
   return groups;
 }
-const sawingBatches = () => groupLogs(D.logs, x => String(x.arrival_id));
+const sawingBatches = () => groupLogs(D.logs.filter(x => x.count > 0 && x.volume_m3 > 0), x => String(x.arrival_id));
 function logDiameters(items) {
   const diameters = new Map();
   for (const item of items) {
@@ -1843,8 +1875,7 @@ async function loadStats() {
     const g=(o,k)=>o?+o[k]||0:null;
     const R=g(d,'total_sales_amount'),A=g(d,'total_logs_arrived_volume'),W=g(d,'total_logs_sawed_volume'),V=g(d,'total_sales_volume');
     const produced = d.total_boards_produced_volume;
-    const yieldPct = W > 0 && produced != null ? produced / W * 100 : null;
-    const [yieldLabel, yieldColor] = yieldPct == null ? ['', 't2'] : yieldPct >= 60 ? ['Отлично', 'ok'] : yieldPct >= 50 ? ['Норма', 'warn'] : ['Низкий выход', 'err'];
+    const yieldPct = W > 0 && produced != null ? (d.sawing_efficiency_percent ?? produced / W * 100) : null;
     const PR=g(pd,'total_sales_amount'),PA=g(pd,'total_logs_arrived_volume'),PW=g(pd,'total_logs_sawed_volume'),PV=g(pd,'total_sales_volume');
     const mx=Math.max(A,W,V,.0001);
     const row=(l,v)=>`<div class="dl"><span>${l}</span><b>${v == null ? "—" : fmt(v,2)+" м³"}</b></div>`;
@@ -1857,11 +1888,12 @@ async function loadStats() {
     <section class="workspace-card stats-production"><h2>Приход, распил и продажи</h2>
     ${cmpRow('Пришло сырья',A,PA,mx)}${cmpRow('Распилено',W,PW,mx)}${cmpRow('Продано',V,PV,mx)}
     <div class="efficiency"><div><span>Распилено от прихода</span><b>${A?fmt(W/A*100,0)+'%':'—'}</b></div><div><span>Продано от распила</span><b>${W?fmt(V/W*100,0)+'%':'—'}</b></div></div></section>
-    <section class="workspace-card stats-production"><h2>Выход пиломатериала и потери</h2>
-      <div class="dl"><span>Распилено сырья</span><b>${fmt(W,3)} м³</b></div>
-      <div class="dl"><span>Получено досок</span><b>${produced == null ? '—' : fmt(produced,3)+' м³'}</b></div>
-      <div class="dl"><span>Выход годной доски</span><b style="color:var(--${yieldColor})">${yieldPct == null ? '—' : fmt(yieldPct,1)+'% <small>'+yieldLabel+'</small>'}</b></div>
-      <div class="dl"><span>Потери (опилки, горбыль, усушка)</span><b>${yieldPct == null ? '—' : fmt(W-produced,3)+' м³ <small>'+fmt(100-yieldPct,1)+'%</small>'}</b></div>
+    <section class="workspace-card stats-production"><h2>Распиловка за период</h2>
+      <div class="dl"><span>Распилено брёвен</span><b>${sawCount(d.total_logs_sawed_count, d.logs_count_incomplete)}</b></div>
+      <div class="dl"><span>Списано сырья</span><b>${sawVolume(W)}</b></div>
+      <div class="dl"><span>Получено досок</span><b>${produced == null ? '—' : sawVolume(produced)}</b></div>
+      <div class="dl"><span>Горбыль и опилки</span><b>${produced == null ? '—' : sawVolume(d.total_sawing_waste_volume ?? W - produced)}</b></div>
+      <div class="dl"><span>Средний КПД</span><b>${yieldPct == null ? '—' : fmt(yieldPct,2)+'%'}</b></div>
     </section>
     <section class="workspace-card stats-firewood"><h2>Дрова за период</h2><div id="fw-report">${firewood}</div></section>
     <section class="workspace-card stats-firewood"><h2>Остатки дров сейчас</h2><div>${balances}</div></section>`;
@@ -1910,7 +1942,7 @@ function receiptCard(r) {
     <strong>Готовые доски · ${esc(r.date.split('-').reverse().join('.'))}</strong>
     <div class="adjust-delta"><span>${r.cancelled_at ? 'Отменено' : 'Внесено'}</span>
       <b>${fmt(sum(items,'count'),0)} шт</b><b>${fmt(sum(items,'volume_m3'),3)} м³</b></div>
-    <div class="receipt-lines">${items.map(b => `<div>№${esc(b.position_number)} · ${esc(b.species)}${b.grade ? ', сорт ' + esc(b.grade) : ''} · ${esc(b.height_mm)}×${esc(b.width_mm)}×${esc(b.length_mm)} мм · <b>${fmt(b.count,0)} шт</b> · <b>${fmt(b.volume_m3,3)} м³</b></div>`).join('')}</div>
+    <div class="receipt-lines">${items.map(b => `<div>№${esc(b.position_number)} · ${esc(boardLabel(b))} · <b>${fmt(b.count,0)} шт</b> · <b>${fmt(b.volume_m3,3)} м³</b></div>`).join('')}</div>
     ${r.comment ? `<div>${esc(r.comment)}</div>` : ''}
     <div class="adjust-meta"><b>${esc(r.author || 'Сотрудник №' + r.user_id)}</b><time>${adjDate.format(new Date(r.created_at))}</time></div>
     ${r.cancelled_at ? `<div class="mut">Отменено ${adjDate.format(new Date(r.cancelled_at))}</div>` :
@@ -2255,7 +2287,7 @@ const SRC = {
   sup: () => conOpts('is_supplier'), car: () => conOpts('is_carrier'), cli: () => conOpts('is_client'),
   boards: () => D.boards.map(b => [b.id, `№${b.position_number} · ${boardLabel(b)} · ${b.count} шт`]),
   logs: () => [...sawingBatches()].filter(([, g]) => g.volume_m3 > 0).map(([key, g]) => [key,
-    `Партия №${g.batch_number} · ${[...new Set(g.items.map(x => x.species))].join(', ')} · ${diameterRange(logDiameters(g.items))} · ${fmt(g.volume_m3, 3)} м³`])
+    `Партия №${g.batch_number} · ${[...new Set(g.items.map(x => x.species))].join(', ')} · ${[...new Set(g.items.map(x => lenM(x.length_mm)))].join(', ')} · Остаток ${sawVolume(g.volume_m3)} · ${fmt(g.count,0)} шт`])
 };
 const pwBytes = x => new TextEncoder().encode(x || '').length;
 const FW_NAMES = {split: 'Колотые', round: 'Чурбаки (пиленые)'};
@@ -2285,23 +2317,25 @@ const GOST_LOG_VOLUMES = {
 const positiveInt = n => Number.isInteger(n) && n > 0 && n <= 2147483647;
 const rounded = (n, scale) => Math.round(n * scale) / scale;
 const gostLengths = Object.keys(GOST_LOG_VOLUMES).map(Number);
+// Сбег в мм/м для каждого узла таблицы. Считаем один раз при загрузке.
+const gostTapers = gostLengths.map(mm => {
+  const m = mm / 1000;
+  return GOST_LOG_VOLUMES[mm].map((volume, i) =>
+    2 * (2000 * Math.sqrt(volume / (Math.PI * m)) - (120 + i * 20)) / m);
+});
 function logVolume(length, diameter) {
+  if (!positiveInt(length) || !positiveInt(diameter)) return {volume: 0};
   const exact = GOST_LOG_VOLUMES[length]?.[(diameter - 120) / 20];
   if (exact != null) return {volume: exact, exact: true};
-  if (!positiveInt(length) || !positiveInt(diameter)) return {volume: 0};
-  // Сбег в мм/м интерполируем сначала между диаметрами, затем между длинами.
+  // Билинейная интерполяция по четырём соседним узлам без скачков на границах.
   const L = Math.max(gostLengths[0], Math.min(length, gostLengths.at(-1)));
   const hi = gostLengths.findIndex(n => n >= L), lo = Math.max(0, hi - 1);
-  const d = Math.max(0, Math.min(20, (diameter - 120) / 20));
-  const taperAt = mm => {
-    const m = mm / 1000;
-    const taper = i => 2 * (2000 * Math.sqrt(GOST_LOG_VOLUMES[mm][i] / (Math.PI * m)) - (120 + i * 20)) / m;
-    const a = Math.floor(d);
-    return taper(a) * (1 - (d - a)) + taper(Math.ceil(d)) * (d - a);
-  };
-  const a = gostLengths[lo], b = gostLengths[hi];
-  const t = a === b ? 0 : (L - a) / (b - a);
-  const taper = taperAt(a) * (1 - t) + taperAt(b) * t;
+  const d = Math.max(0, Math.min(gostTapers[lo].length - 1, (diameter - 120) / 20));
+  const left = Math.floor(d), right = Math.ceil(d);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const taperAt = row => lerp(row[left], row[right], d - left);
+  const t = lo === hi ? 0 : (L - gostLengths[lo]) / (gostLengths[hi] - gostLengths[lo]);
+  const taper = lerp(taperAt(gostTapers[lo]), taperAt(gostTapers[hi]), t);
   // За верхней границей сохраняем поправку диаметра: экстраполяция сбега
   // на произвольную длину могла бы обратить порядок соседних диаметров.
   const middle = diameter + taper * Math.min(length, L) / 2000;
@@ -2327,60 +2361,79 @@ const FORM_ROWS = {
     {k: 'vol', l: 'Объём, м³', t: 'num', v: 0, s: .1, half: 1}
   ]},
   sawnboard: {title: 'Полученная доска', fields: [
+    {k: 'board_type', t: 'boardtype'},
     {k: 'size', l: 'Типовой размер', t: 'pre', c: SIZES},
     {k: 'th', l: 'Толщина, мм', t: 'num', v: 50, s: 5, half: 1},
     {k: 'wd', l: 'Ширина, мм', t: 'num', v: 150, s: 10, half: 1},
     {k: 'len', l: 'Длина, мм', t: 'num', v: 6000, s: 100, half: 1},
-    {k: 'cnt', l: 'Количество, шт', t: 'num', v: 10, s: 1, half: 1},
+    {k: 'cnt', l: 'Количество, шт', t: 'num', v: 1, s: 1, half: 1},
     {k: 'grade', l: 'Сорт', t: 'sel', o: [['1', '1 сорт'], ['2', '2 сорт'], ['3', '3 сорт']], half: 1},
     {k: 'vol', l: 'Объём, м³', t: 'num', readonly: true, half: 1}
   ]}
 };
 FORM_ROWS.receiptboard = {title: 'Готовая доска', fields: [
   {k: 'species', l: 'Порода', t: 'txt', c: SP, v: 'Сосна', m: 1},
-  ...FORM_ROWS.sawnboard.fields
+  ...FORM_ROWS.sawnboard.fields.map(f => f.k === 'cnt' ? {...f, v: 10} : f)
 ]};
 const ARRIVAL_ROWS = {log: '+ Ещё диаметр/порода в машине'};
 const ORDER_ROWS = {board: '+ Добавить ещё доску', firewood: '+ Добавить дрова'};
 const SAWING_ROWS = {sawnboard: '+ Ещё размер доски'};
-function sawingLogs(batch) {
-  const items = new Map((batch?.items || []).map(x => [String(x.id), x]));
-  const logs = [], lines = [], species = new Set();
+const boardFromRow = (r, species = r.species) => ({
+  board_type: r.board_type, height_mm: r.th, width_mm: r.wd, length_mm: r.len,
+  count: r.cnt, grade: r.grade, species, ...(isUnedged(r) ? {volume_m3: r.vol} : {})
+});
+function boardRowError(row, index) {
+  const widthValid = positiveInt(row.wd) || (isUnedged(row) && row.wd === 0);
+  if (![row.th, row.len, row.cnt].every(positiveInt) || !widthValid)
+    return `Проверьте размеры и количество досок в строке ${index + 1}`;
+  if (!(row.vol >= .001 && row.vol < 1e9) || rounded(row.vol, 1000) !== row.vol)
+    return isUnedged(row) ? `Укажите объём досок с точностью до 0,001 м³ в строке ${index + 1}` :
+      `Проверьте размеры и количество: недопустимый расчётный объём в строке ${index + 1}`;
+}
+const sawFormat = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 3, maximumFractionDigits: 3});
+const sawVolume = value => sawFormat.format(rounded(value, 1000)) + ' м³';
+function sawingLogs() {
+  const stock = $('#sawing-stock'), logs = [], lines = [], species = new Set();
   let total = 0, error = '';
-  for (const row of $$('#sawing-stock [data-log-id]')) {
-    const item = items.get(row.dataset.logId);
-    if (!item) { error = 'Выберите партию сырья заново'; continue; }
-    const pieces = fe('logCount', row), volume = fe('logVolume', row);
-    const count = Number(pieces.value.trim()), left = Math.round(item.volume_m3 * 1000);
-    const full = count === item.count && count > 0;
-    if (full) volume.value = item.volume_m3.toFixed(3);
-    else if (volume.readOnly) volume.value = '';
-    volume.readOnly = full;
-    const manual = volume.value.trim().replace(',', '.');
-    const auto = positiveInt(count) && count <= item.count ?
-      Number((BigInt(left) * BigInt(count) + BigInt(Math.floor(item.count / 2))) / BigInt(item.count)) : 0;
-    volume.placeholder = auto ? fmt(auto / 1000, 3) : 'Авто';
-    const litres = manual ? Math.round(Number(manual) * 1000) : auto;
-    const selected = count !== 0 || manual !== '';
-    row.classList.toggle('selected', selected);
-    let issue = '';
-    if (selected) {
-      if (!/^\d*$/.test(pieces.value.trim()) || count > item.count) issue = `Укажите целое число от 0 до ${item.count} шт`;
-      else if (manual && !/^(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/.test(manual)) issue = 'Укажите объём с точностью до 0,001 м³';
-      else if (litres < 1 || litres > left) issue = `Укажите объём от 0,001 до ${fmt(item.volume_m3, 3)} м³`;
-      else if (count && !full && litres === left) issue = 'Для части брёвен укажите объём меньше остатка';
-      else {
-        const used = litres === left ? item.count : count;
-        species.add(item.species);
-        logs.push({log_id: item.id, count: used, ...(manual ? {volume_m3: litres / 1000} : {})});
-        lines.push(`№${item.position_number} · ${item.species} Ø${item.diameter_mm} × ${lenM(item.length_mm)} · ${used ? used + ' шт' : 'часть'} · ${fmt(litres / 1000, 3)} м³`);
-        total += litres;
+  function take(item, count) {
+    const litres = takeBoardLitres(item.count, Math.round(item.volume_m3 * 1000), count);
+    if (!litres) { error = 'Для выбранного количества не хватает объёма. Проверьте остатки.'; return; }
+    total += litres;
+    logs.push({log_id: item.id, count});
+    species.add(item.species);
+    lines.push(`№${item.position_number} · ${item.species} Ø${item.diameter_mm} × ${lenM(item.length_mm)} · ${count} шт · ${sawVolume(litres / 1000)}`);
+  }
+  if (stock?.dataset.mode === 'piece') {
+    const cell = $('.saw-cell[aria-pressed=true]', stock);
+    const item = cell && stock.items.get(cell.dataset.logId);
+    if (item) take(item, 1);
+    $('.saw-pick', stock).textContent = error || (item ?
+      `Выбрано: Ø${item.diameter_mm} × ${lenM(item.length_mm)} · ${sawVolume(total / 1000)}` : 'Выберите бревно');
+  } else if (stock?.dataset.mode === 'group') {
+    for (const row of $$('.form-row', stock)) {
+      const group = stock.groups.get(row.dataset.logId);
+      const value = fe('logCount', row).value.trim(), count = Number(value);
+      const invalid = !/^\d*$/.test(value) || count > group.count;
+      const before = total;
+      if (!invalid && count) {
+        // Только внутри выбранных диаметра, породы и длины.
+        let remaining = count;
+        for (const item of group.items) {
+          const used = Math.min(remaining, item.count);
+          take(item, used);
+          remaining -= used;
+          if (!remaining) break;
+        }
       }
+      const hint = $('.form-error', row);
+      hint.hidden = !invalid;
+      if (invalid) {
+        hint.textContent = `Укажите целое число от 0 до ${group.count} шт`;
+        error ||= `Ø${group.diameter_mm} · ${hint.textContent}`;
+      }
+      row.classList.toggle('selected', !invalid && count > 0);
+      fe('logVolume', row).value = sawFormat.format((total - before) / 1000);
     }
-    const hint = $('.form-error', row);
-    hint.hidden = !issue;
-    hint.textContent = issue;
-    if (issue) error ||= `Ø${item.diameter_mm} · ${issue}`;
   }
   return {logs, lines, error, volume: total / 1000, species: species.size === 1 ? [...species][0] : ''};
 }
@@ -2499,44 +2552,49 @@ const FORMS = {
       if (!v.rows.length) return 'Добавьте доски';
       for (const [i,r] of v.rows.entries()) {
         if (!r.species || [...r.species].length > 64) return `Укажите породу до 64 символов в строке ${i+1}`;
-        if (![r.th,r.wd,r.len,r.cnt].every(positiveInt)) return `Укажите целые положительные размеры и количество в строке ${i+1}`;
-        if (!(r.vol >= .001 && r.vol < 1e9)) return `Проверьте объём досок в строке ${i+1}`;
+        const error = boardRowError(r, i);
+        if (error) return error;
       }
     },
     sum: v => `${v.date.split('-').reverse().join('.')} · ${fmt(sum(v.rows,'cnt'),0)} шт · ${fmt(sum(v.rows,'vol'),3)} м³\n` +
-      v.rows.map(r => `${r.species}, сорт ${r.grade} · ${r.th}×${r.wd}×${r.len} мм · ${r.cnt} шт`).join('\n'),
-    body: v => ({date: v.date, comment: v.comment, boards: v.rows.map(r => ({
-      species: r.species, grade: r.grade, height_mm: r.th, width_mm: r.wd, length_mm: r.len, count: r.cnt
-    }))})
+      v.rows.map(r => `${boardLabel(boardFromRow(r))} · ${r.cnt} шт · ${sawVolume(r.vol)}`).join('\n'),
+    body: v => ({date: v.date, comment: v.comment, boards: v.rows.map(r => boardFromRow(r))})
   },
   sawing: {
-    t: 'Распиловка', e: 'sawing', ok: 'Сохранить распиловку', path: '/sawing', done: 'Распиловка сохранена', after: 'home', need: ['logs'], rows: SAWING_ROWS,
+    t: 'Распиловка', e: 'sawing', ok: 'Сохранить', path: '/sawing', done: 'Распиловка сохранена', after: 'home', need: ['logs'], rows: SAWING_ROWS,
     f: [{k: 'log', l: 'Сырьё (партия прихода)', t: 'sel', src: 'logs'}, {k: 'lvol', l: 'Всего в распил, м³', t: 'num', readonly: true},
       {k: 'species', l: 'Порода', t: 'txt', c: SP, v: 'Сосна', m: 1, h: 'Полученная продукция'}],
     pv: v => {
-      const volume = sum(v.rows, 'vol');
-      return `<div class="pvr"><span class="hint">Получено досок</span><b>${fmt(volume, 3)} м³</b></div>
-        <div class="pvr"><span class="hint">Выход из сырья</span><b>${v.lvol > 0 ? fmt(volume / v.lvol * 100, 0) : 0}%</b></div>`;
+      const out = rounded(sum(v.rows, 'vol'), 1000), valid = v.lvol > 0 && !v.raw.error;
+      const row = (label, value) => `<div class="pvr"><span>${label}</span><b>${value}</b></div>`;
+      return `<div class="saw-results" aria-live="polite">
+        ${row('Списано сырья', sawVolume(v.lvol))}
+        ${row('Получено досок', sawVolume(out))}
+        ${row('Горбыль и опилки', valid && out <= v.lvol ? sawVolume(v.lvol - out) : '—')}
+        ${row('КПД', valid ? fmt(out / v.lvol * 100, 2) + '%' : '—')}
+        ${valid && out > v.lvol ? '<p class="form-error">Объём досок превышает объём сырья</p>' : ''}
+      </div>` + ($('#sawing-stock')?.dataset.mode === 'piece' ?
+        '<button type="button" class="btn" data-a="sawnext">Сохранить и следующее бревно</button>' : '');
     },
     req: v => {
       if (!v.log) return 'Выберите партию сырья';
       if (v.raw.error) return v.raw.error;
-      if (!v.raw.logs.length) return 'Укажите штуки или объём у нужного диаметра';
+      if (!v.raw.logs.length) return 'Выберите брёвна для распила';
       if (!v.species || v.species.length > 64) return 'Укажите породу досок до 64 символов';
       if (!v.rows.length) return 'Добавьте полученные доски';
       for (const [i, row] of v.rows.entries()) {
-        if (![row.th, row.wd, row.len, row.cnt].every(positiveInt)) return `Укажите целые положительные размеры и количество досок в строке ${i + 1}`;
-        if (!(row.vol >= .001 && row.vol < 1e9) || rounded(row.vol, 1000) !== row.vol) return `Проверьте объём досок в строке ${i + 1}`;
+        const error = boardRowError(row, i);
+        if (error) return error;
       }
       if (rounded(sum(v.rows, 'vol'), 1000) > v.lvol) return 'Объём досок превышает объём сырья';
       return null;
     },
     sum: v => `В распил · ${fmt(v.lvol, 3)} м³\n${v.raw.lines.join('\n')}\n\n` +
       `${v.species} · ${fmt(sum(v.rows, 'cnt'), 0)} шт · ${fmt(sum(v.rows, 'vol'), 3)} м³\n` +
-      v.rows.map(r => `${r.th}×${r.wd}×${r.len} мм · ${r.cnt} шт · ${fmt(r.vol, 3)} м³`).join('\n'),
+      v.rows.map(r => `${boardLabel(boardFromRow(r, v.species))} · ${r.cnt} шт · ${sawVolume(r.vol)}`).join('\n'),
     mem: ['species'],
     body: v => ({date: businessToday(), logs: v.raw.logs,
-      boards: v.rows.map(r => ({species: v.species, grade: r.grade, height_mm: r.th, width_mm: r.wd, length_mm: r.len, count: r.cnt}))})
+      boards: v.rows.map(r => boardFromRow(r, v.species))})
   },
   order: {
     t: 'Новый заказ', e: 'order', ok: 'Создать заказ', path: '/orders', done: 'Заказ создан', after: 'orders', need: ['con', 'boards'], rows: ORDER_ROWS,
@@ -2584,6 +2642,11 @@ function fld(f, id = '') {
   if ((FK === 'receipt' || FK === 'sawing') && !id) id = FK + '-' + f.k;
   if (Object.hasOwn(CONTRACTOR_TYPES, f.src) && !id) id = 'form-' + f.k;
   const attr = id ? ` id="${id}"` : '';
+  if (f.t === 'boardtype') return `<div class="seg board-type" role="group" aria-label="Вид доски">
+    <input${attr} type="hidden" data-k="board_type" value="edged">
+    <button type="button" class="on" data-a="boardtype" data-v="edged" aria-pressed="true">Обрезная</button>
+    <button type="button" data-a="boardtype" data-v="unedged" aria-pressed="false">Необрезная</button>
+  </div>`;
   if (f.t === 'date') c = `<input${attr} type="date" data-k="${f.k}" min="2000-01-01" max="2100-12-31" value="${businessToday()}">`;
   else if (f.readonly) c = `<input${attr} data-k="${f.k}" readonly>`;
   else if (f.t === 'sel') c = `<div class="sel"><select${attr} data-k="${f.k}">${(f.o || []).map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
@@ -2612,7 +2675,7 @@ function readFields(fields, scope = document, strict = false) {
 function vals() {
   const F = FORMS[FK], v = readFields(F.f, document, !!F.rows);
   if (FK === 'sawing') {
-    v.raw = sawingLogs(sawingBatches().get(v.log));
+    v.raw = sawingLogs();
     v.lvol = v.raw.volume;
     fe('lvol').value = v.lvol.toFixed(3);
     if (v.raw.logs.length && !fe('species').dataset.manual) fe('species').value = v.species = v.raw.species;
@@ -2696,6 +2759,7 @@ function updateLogRow(row, field) {
     exact ? 'Расчёт по ГОСТ 2708-75' : 'Оценка по сбегу на основе ГОСТ 2708-75';
 }
 function updateSawnBoard(row) {
+  if (fe('board_type', row).value === 'unedged') return;
   const {th, wd, len, cnt} = readFields(FORM_ROWS.sawnboard.fields, row, true);
   const mm3 = [th, wd, len, cnt].every(positiveInt) ? BigInt(th) * BigInt(wd) * BigInt(len) * BigInt(cnt) : 0n;
   fe('vol', row).value = (Number((mm3 + 500000n) / 1000000n) / 1000).toFixed(3);
@@ -2755,7 +2819,7 @@ async function vForm(kind, p = {}) {
   target.innerHTML = `<div class="fgrid">${layout}</div>${F.rows ? '<div id="form-rows" class="form-rows"></div><div class="form-row-tools"></div>' : ''}${F.pv ? '<section class="pv" id="pv"></section>' : ''}`;
   const fields = target.firstElementChild;
   const active = () => fields.isConnected && (dockOrigin !== null ? FK === kind : S.cur === kind);
-  $('#ok').textContent = F.ok; $('#ok').disabled = true;
+  $('#ok').textContent = F.ok; $('#ok').disabled = true; $('#ok').classList.remove('busy');
   const needs = await Promise.all([F.need.includes('con') ? ensureCon() : true, F.need.some(n => n !== 'con') ? loadStock() : true]);
   if (!active()) return;
   if (needs.some(ok => !ok)) { target.innerHTML = `<div class="empty"><b>Не удалось загрузить данные для формы</b><button class="btn ghost" data-a="retryform">Повторить</button></div>`; $('#ok').disabled = true; return; }
@@ -2787,7 +2851,9 @@ async function vForm(kind, p = {}) {
     }catch(e){ if (e === staleRequest) return;toast(e.message,'err');$('#ok').disabled=true;return;}
   }
   if (kind === 'sawing') {
-    fe('lvol', target).closest('.fld').insertAdjacentHTML('beforebegin', '<div id="sawing-stock"></div>');
+    const raw = fe('lvol', target).closest('.fld');
+    raw.hidden = true;
+    raw.insertAdjacentHTML('beforebegin', '<div id="sawing-stock"></div>');
     syncLog(p);
   }
   calcForm();
@@ -2799,47 +2865,116 @@ function preferredLogGroup(p) {
   const arrival = p.arrival_id ?? p.arrival;
   return arrival == null ? null : String(arrival);
 }
-function syncLog(p = {}) {
+function syncLog(p = {}, mode = 'piece') {
   const select = fe('log'), group = sawingBatches().get(select.value), stock = $('#sawing-stock');
   select.title = select.selectedOptions[0]?.text || '';
-  if (!group) { stock.innerHTML = '<p class="hint">Выберите партию с остатком брёвен.</p>'; return; }
-  const preferred = x => String(x.id) === String(p.log_id ?? p.log) || logGroupKey(x) === p.batch;
-  const items = group.items.sort((a,b) => preferred(b) - preferred(a) || a.diameter_mm - b.diameter_mm || a.length_mm - b.length_mm);
+  if (!group) {
+    delete stock.dataset.mode;
+    stock.innerHTML = '<p class="hint">Выберите партию с остатком брёвен.</p>';
+    return;
+  }
+  stock.dataset.mode = mode;
+  const items = group.items.sort((a,b) => a.diameter_mm - b.diameter_mm || a.length_mm - b.length_mm || a.species.localeCompare(b.species, 'ru'));
+  const preferred = items.find(x => String(x.id) === String(p.log_id ?? p.log) || logGroupKey(x) === p.batch);
   delete fe('species').dataset.manual;
-  fe('species').value = items[0].species;
-  stock.innerHTML = `<p class="hint">В партии ${fmt(group.count, 0)} шт · ${fmt(group.volume_m3, 3)} м³. Заполните только нужные позиции. По штукам объём рассчитается автоматически. Для части бревна укажите только объём.</p>` +
-    items.map(x => `<section class="form-row" data-log-id="${x.id}">
-      <div class="form-row-head">
-        <div><b>Ø${x.diameter_mm} × ${lenM(x.length_mm)} · ${esc(x.species)}</b>
-          <p class="hint">№${x.position_number} · Остаток ${fmt(x.count, 0)} шт · ${fmt(x.volume_m3, 3)} м³</p></div>
-        <button type="button" class="lnk" data-a="sawall" data-v="${x.count}" aria-label="Все брёвна позиции №${x.position_number}">Все</button>
-      </div>
-      <div class="fgrid">
-        <div class="fld half"><label for="log-count-${x.id}">В распил, шт</label><input id="log-count-${x.id}" data-k="logCount" inputmode="numeric" placeholder="0" autocomplete="off"></div>
-        <div class="fld half"><label for="log-volume-${x.id}">Объём, м³</label><input id="log-volume-${x.id}" data-k="logVolume" inputmode="decimal" placeholder="Авто" autocomplete="off"></div>
-      </div>
-      <p class="form-error" hidden></p>
-    </section>`).join('');
+  fe('species').value = (preferred || items[0]).species;
+  const toggle = (id, label) => `<button type="button" class="${id === mode ? 'on' : ''}" data-a="sawmode" data-v="${id}" aria-pressed="${id === mode}">${label}</button>`;
+  stock.innerHTML = `<div class="seg" role="group" aria-label="Режим распиловки">${toggle('piece','Поштучно')}${toggle('group','По диаметрам')}</div>
+    <p class="hint">Остаток партии · ${sawVolume(group.volume_m3)} · ${fmt(group.count, 0)} шт</p>`;
+  if (mode === 'piece') {
+    stock.items = new Map(items.map(x => [String(x.id),x]));
+    stock.insertAdjacentHTML('beforeend', '<div class="saw-pick" aria-live="polite"></div><div class="saw-grid"></div>');
+    const grid = $('.saw-grid', stock);
+    const mixed = items.some(x => logGroupKey(x) !== logGroupKey(items[0]));
+    let index = 0, number = 0;
+    // Большие партии добавляются порциями при прокрутке сетки.
+    function appendCells() {
+      let html = '';
+      for (let i = 0; index < items.length && i < 500; i++) {
+        const x = items[index], label = `Ø${x.diameter_mm} × ${lenM(x.length_mm)} · ${esc(x.species)} · позиция №${x.position_number}, бревно ${++number}`;
+        html += `<button type="button" class="saw-cell" data-a="sawcell" data-log-id="${x.id}" aria-pressed="false" aria-label="${label}" title="${label}">Ø${x.diameter_mm}${mixed ? '<small>' + esc(x.species) + ' · ' + lenM(x.length_mm) + '</small>' : ''}</button>`;
+        if (number === x.count) { index++; number = 0; }
+      }
+      grid.insertAdjacentHTML('beforeend', html);
+    }
+    appendCells();
+    if (index < items.length) grid.addEventListener('scroll', () => {
+      if (index < items.length && grid.scrollHeight - grid.scrollTop - grid.clientHeight < 120) appendCells();
+    });
+    const target = preferred && $(`[data-log-id="${preferred.id}"]`, grid);
+    if (target) grid.scrollTop = target.offsetTop - grid.firstElementChild.offsetTop;
+    return;
+  }
+  const groups = groupLogs(items, x => JSON.stringify([x.diameter_mm, x.length_mm, x.species]));
+  stock.groups = new Map([...groups.values()].map(g => [String(g.id),g]));
+  stock.insertAdjacentHTML('beforeend', [...stock.groups.values()].map(x => `<section class="form-row" data-log-id="${x.id}">
+    <div class="form-row-head">
+      <div><b>Ø${x.diameter_mm} × ${lenM(x.length_mm)} · ${esc(x.species)}</b>
+        <p class="hint">Остаток ${fmt(x.count, 0)} шт · ${sawVolume(x.volume_m3)}</p></div>
+      <button type="button" class="lnk" data-a="sawall" data-v="${x.count}" aria-label="Все брёвна Ø${x.diameter_mm} × ${lenM(x.length_mm)} · ${esc(x.species)}">Все</button>
+    </div>
+    <div class="fgrid">
+      <div class="fld half"><label for="log-count-${x.id}">В распил, шт</label><input id="log-count-${x.id}" data-k="logCount" inputmode="numeric" placeholder="0" autocomplete="off"></div>
+      <div class="fld half"><label for="log-volume-${x.id}">Объём, м³</label><input id="log-volume-${x.id}" data-k="logVolume" readonly></div>
+    </div>
+    <p class="form-error" hidden></p>
+  </section>`).join(''));
 }
-async function submitForm() {
+async function nextSawingLog(batch, stock) {
+  const logs = await loadPages('/logs', 500);
+  if (!stock.isConnected || FK !== 'sawing') return;
+  if (!logs) {
+    stock.closest('#formbody, #view').innerHTML = '<div class="empty"><b>Распил сохранён. Не удалось обновить остатки.</b><button type="button" class="btn ghost" data-a="retryform">Обновить</button></div>';
+    return;
+  }
+  D.logs = logs;
+  const select = fe('log');
+  fillSelect(FORMS.sawing.f.find(f => f.k === 'log'), stock.parentElement, batch);
+  if (select.value !== batch) {
+    select.prepend(new Option('Партия распилена', ''));
+    select.value = '';
+  }
+  for (const row of $$('[data-form-row="sawnboard"]')) {
+    fe('cnt', row).value = '';
+    fe('vol', row).value = '';
+    updateSawnBoard(row);
+  }
+  syncLog({log_id: $('.saw-cell[aria-pressed=true]', stock)?.dataset.logId});
+  calcForm();
+  if (dockOrigin !== null) $('.panel').scrollTop = 0;
+  else { scrollTo(0, 0); $('#workspace').scrollTop = 0; $('#view').scrollTop = 0; }
+}
+async function submitForm(next = false) {
+  const b = $('#ok'), stock = FK === 'sawing' && $('#sawing-stock');
+  if (!b || b.disabled || (next && stock?.dataset.mode !== 'piece')) return;
   // Проверяем исходные значения до trim и преобразования чисел, в том числе при автозаполнении.
   if (!$$('input[data-k], #quickcon-name', $('#formbody') || $('#view')).filter(pdfField).every(checkPDFField)) return;
   const epoch = orgEpoch, kind = FK, F = FORMS[kind], v = vals(), e = F.req(v);
   if (e) { notify('error'); toast(e, 'err'); return; }
   const sawingBody = kind === 'sawing' ? F.body(v) : null;
-  if (!await ask(F.e, F.t, F.sum(v), 'Сохранить') || epoch !== orgEpoch) return;
-  const b = $('#ok'); b.disabled = true; b.classList.add('busy');
+  if (!next && !await ask(F.e, F.t, F.sum(v), 'Сохранить')) return;
+  if (epoch !== orgEpoch || kind !== FK || (stock && !stock.isConnected)) return;
+  b.disabled = true; b.classList.add('busy');
+  const locked = stock ? [...stock.closest('#formbody, #view').children] : [];
+  locked.forEach(el => { el.inert = true; });
   try {
     await api(F.path, {method: 'POST', body: JSON.stringify(sawingBody ?? F.body(v))});
-    if (epoch !== orgEpoch) return;
+    if (epoch !== orgEpoch || (stock && !stock.isConnected)) return;
     F.mem.forEach(k => mem(k, v[k]));
     const firstBoard = kind === 'order' && v.rows.find(r => r.type === 'board');
     if (firstBoard) mem('price', firstBoard.price);
     if (kind === 'arrival' || kind === 'receipt') mem('species', v.rows[0].species);
     if (kind === 'receipt') Object.assign(S, {wt:'boards', wq:'', wsp:''});
-    notify('success'); toast(F.done); F.after === 'back' ? back() : go(F.after);
-  } catch (er) { if (er === staleRequest) return; notify('error'); toast(er.message, 'err'); }
-  b.disabled = false; b.classList.remove('busy');
+    notify('success'); toast(F.done);
+    if (next) await nextSawingLog(v.log, stock);
+    else F.after === 'back' ? back() : go(F.after);
+  } catch (er) {
+    if (er === staleRequest || (stock && !stock.isConnected)) return;
+    notify('error'); toast(er.message, 'err');
+  } finally {
+    locked.forEach(el => { el.inert = false; });
+    if (!stock || stock.isConnected) { b.disabled = false; b.classList.remove('busy'); }
+  }
 }
 
 /* ---------- события ---------- */
@@ -3140,7 +3275,12 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   refreshstock: () => show('stock'),
   boardedit: id => {
     const b = find('boards', id);
-    if (canSuper() && b) stockEditor('board:' + id, 'Позиция склада №' + b.position_number, b, BOARD_EDITOR);
+    if (!canSuper() || !b) return;
+    const manual = isUnedged(b);
+    const fields = BOARD_EDITOR.filter(([name]) => manual || name !== 'volume_m3').map(field =>
+      manual && field[0] === 'width_mm' ? ['width_mm', 'Ширина, мм (необязательно)', 'numeric', true] : field);
+    stockEditor('board:' + id, `Позиция №${b.position_number} · ${boardTitle(b)}`, b, fields);
+    Object.assign($('#stockedit').stockExpected, {board_type: b.board_type || 'edged', volume_m3: b.volume_m3});
   },
   fwstockedit: () => {
     if (canSuper()) stockEditor('firewood', 'Остатки дров, м³', {...D.fw, raw_m3: (+D.fw.raw_m3 || 0).toFixed(7),
@@ -3152,11 +3292,16 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
     sheet(`<h3>Корректировка позиции №${esc(x.position_number)}</h3><p class="mut">${esc(t === 'boards' ? boardLabel(x) : x.species + ' · бревно Ø' + x.diameter_mm + ' мм · партия №' + x.batch_number)} · сейчас ${esc(x.count)} шт</p>
       <div class="fld" style="margin-top:16px"><label>Причина</label><div class="chips" id="ar" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0">${rs.map(([k, l]) => `<button type="button" class="chip rip" data-a="adjr" data-v="${k}">${esc(l)}</button>`).join('')}</div></div>
       <div class="fld"><label for="ac">Сколько штук</label><input id="ac" inputmode="numeric" autocomplete="off" placeholder="например, 5"></div>
+      ${t === 'boards' && isUnedged(x) ? '<div class="fld" hidden><label for="av">Объём излишка, м³</label><input id="av" inputmode="decimal" autocomplete="off"></div>' : ''}
       <div class="fld"><label for="an">Пояснение</label><input id="an" maxlength="200" autocomplete="off" placeholder="что случилось"></div>
       <button class="btn" data-a="adjok" data-v="${t}:${id}">Записать</button>
       <p class="mut sm" style="margin-top:12px">Операция попадёт в журнал корректировок.</p>`);
   },
-  adjr: (v, el) => { $$('#ar .chip').forEach(b => b.classList.toggle('on', b === el)); },
+  adjr: (v, el) => {
+    $$('#ar .chip').forEach(b => b.classList.toggle('on', b === el));
+    const volume = $('#av');
+    if (volume) volume.closest('.fld').hidden = v !== 'surplus';
+  },
   adjok: v => {
     const [t, id] = v.split(':'), x = find(t, id); if (!x) return;
     const r = ($('#ar .chip.on') || {}).dataset ? $('#ar .chip.on').dataset.v : '', n = Number($('#ac').value.trim().replace(',', '.')), note = $('#an').value.trim();
@@ -3164,10 +3309,17 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
     if (!Number.isInteger(n) || n < 1 || n > 1000000) { notify('error'); toast('Укажите целое количество от 1 до 1 000 000 шт', 'err'); return; }
     if (r !== 'surplus' && n > x.count) { notify('error'); toast(`На складе только ${x.count} шт`, 'err'); return; }
     if (r === 'other' && !note) { notify('error'); toast('Напишите пояснение', 'err'); return; }
-    ask('ok', r === 'surplus' ? 'Добавить на склад' : 'Списать со склада', `${n} шт · ${ADJ[r]}`, 'Записать').then(async ok => {
+    const input = r === 'surplus' && $('#av'), volume = input ? fixedUnits(input.value, 3) / 1000 : null;
+    if (input && !(volume >= .001 && volume < 1e9)) {
+      input.focus(); toast('Укажите объём излишка с точностью до 0,001 м³', 'err'); return;
+    }
+    ask('ok', r === 'surplus' ? 'Добавить на склад' : 'Списать со склада',
+      [`${n} шт`, volume && sawVolume(volume), ADJ[r]].filter(Boolean).join(' · '), 'Записать').then(async ok => {
       if (!ok) return;
       try {
-        await api('/stock/adjust', {method: 'POST', body: JSON.stringify({kind: t === 'boards' ? 'board' : 'log', item_id: +id, count: n, reason: r, note})});
+        await api('/stock/adjust', {method: 'POST', body: JSON.stringify({
+          kind: t === 'boards' ? 'board' : 'log', item_id: +id, count: n, reason: r, note, ...(input ? {volume_m3: volume} : {})
+        })});
         notify('success'); toast('Остаток исправлен'); if (S.cur === 'stock') vStock(true);
       } catch (e) { if (e === staleRequest) return; notify('error'); toast(e.message, 'err'); }
     });
@@ -3175,7 +3327,19 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   mk: v => { const [f, k, ...id] = v.split(':'); closeSheet(); go(f, {[k]: id.length ? id.join(':') : undefined}); },
   done: (v, el) => ask('ok', 'Завершить заказ №' + orderNumberFor(v), 'Товары будут списаны со склада и проведены как продажа.', 'Завершить').then(ok => ok && doComplete(v, el)),
   pdf: v => pdfSheet(v), pdfsend: (v, el) => pdfDo('send', v, el), pdfdl: (v, el) => pdfDo('dl', v, el), pdfview: (v, el) => pdfDo('view', v, el),
-  addrow: type => { const row = addFormRow(type); row?.querySelector('input,select')?.focus(); calcForm(); },
+  addrow: type => { const row = addFormRow(type); row?.querySelector('input:not([type="hidden"]),select')?.focus(); calcForm(); },
+  sawmode: mode => {
+    if ($('#sawing-stock').dataset.mode === mode) return;
+    syncLog({}, mode);
+    calcForm();
+  },
+  sawcell: (_, cell) => {
+    const active = $('.saw-cell[aria-pressed=true]');
+    active?.setAttribute('aria-pressed', 'false');
+    if (cell !== active) cell.setAttribute('aria-pressed', 'true');
+    calcForm();
+  },
+  sawnext: () => submitForm(true),
   sawall: (count, el) => {
     fe('logCount', el.closest('[data-log-id]')).value = count;
     calcForm();
@@ -3188,6 +3352,24 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   chip: (v, el) => {
     const row = el.closest('[data-form-row]');
     fe(el.dataset.k, row || document).value = v; rowFormChanged(el, row);
+  },
+  boardtype: (type, el) => {
+    const row = el.closest('[data-form-row]'), field = fe('board_type', row);
+    if (field.value === type) return;
+    const manual = type === 'unedged', width = fe('wd', row), volume = fe('vol', row);
+    field.value = type;
+    $$('[data-a="boardtype"]', row).forEach(button => {
+      button.classList.toggle('on', button === el);
+      button.setAttribute('aria-pressed', String(button === el));
+    });
+    $('[data-a="size"]', row).closest('.fld').hidden = manual;
+    $('label', width.closest('.fld')).textContent = manual ? 'Ширина, мм (необязательно)' : 'Ширина, мм';
+    width.value = manual ? '' : '150';
+    volume.readOnly = !manual;
+    volume.inputMode = 'decimal';
+    volume.value = '';
+    updateSawnBoard(row);
+    calcForm();
   },
   size: (v, el) => {
     const row = el.closest('[data-form-row]'), [a, b] = v.split('×');
@@ -3245,21 +3427,23 @@ document.addEventListener('submit', async e => {
   if (button.disabled) return;
   const [kind, id] = button.dataset.stockSave.split(':');
   const patch = {expected: form.stockExpected};
+  if (kind === 'board') patch.board_type = patch.expected.board_type;
   for (const input of $$('[data-stock-field]', form)) {
     if (pdfField(input) && !checkPDFField(input)) return;
     const key = input.dataset.stockField, raw = input.value.trim();
     if (key === 'reason' && (!raw || [...raw].length > 300)) {
       input.focus(); toast('Укажите причину корректировки до 300 символов', 'err'); return;
     }
-    patch[key] = input.inputMode === 'text' ? raw : raw === '' && !input.required ? null : Number(raw.replace(',', '.'));
+    const optionalWidth = key === 'width_mm' && isUnedged(patch.expected) && !raw;
+    patch[key] = input.inputMode === 'text' ? raw : optionalWidth ? 0 : raw === '' && !input.required ? null : Number(raw.replace(',', '.'));
     if (typeof patch[key] === 'number') {
       const digits = input.inputMode === 'numeric' ? 0 : key === 'raw_m3' ? 7 : key === 'price_per_m3' ? 2 : 3;
-      if (!Number.isFinite(fixedUnits(raw, digits))) {
+      if (!optionalWidth && !Number.isFinite(fixedUnits(raw, digits))) {
         input.focus(); toast(digits ? `Укажите неотрицательное число с точностью до ${digits} знаков после запятой` : 'Укажите неотрицательное целое число', 'err'); return;
       }
     }
   }
-  if (kind === 'board' && (patch.count === 0) !== (patch.volume_m3 === 0)) {
+  if (kind === 'board' && isUnedged(patch.expected) && (patch.count === 0) !== (patch.volume_m3 === 0)) {
     toast('Количество и объём досок должны быть одновременно положительными или нулевыми', 'err'); return;
   }
   button.disabled = true;

@@ -98,13 +98,22 @@ func itemTitle(l domain.OrderLine) string {
 		return fmt.Sprintf("Позиция склада №%d", number)
 	}
 	t := fmt.Sprintf("%d×%d×%d мм", l.HeightMM, l.WidthMM, l.LengthMM)
+	title := "Доска обрезная "
+	if l.BoardType == domain.BoardTypeUnedged {
+		title = "Необрезная доска "
+		if l.WidthMM == 0 {
+			t = fmt.Sprintf("%d мм × %d мм", l.HeightMM, l.LengthMM)
+		} else {
+			t = fmt.Sprintf("%d×%d×%d мм (сред. ширина)", l.HeightMM, l.WidthMM, l.LengthMM)
+		}
+	}
 	if species != "" {
 		t = species + " " + t
 	}
 	if g := strings.TrimSpace(l.Grade); g != "" {
 		t += ", сорт " + g
 	}
-	return "Доска обрезная " + t
+	return title + t
 }
 
 // ---------- сумма прописью ----------

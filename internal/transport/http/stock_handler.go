@@ -33,11 +33,12 @@ func (h *StockHandler) Adjust(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<12)
 	var req struct {
-		Kind   string `json:"kind"`
-		ItemID int64  `json:"item_id"`
-		Count  int    `json:"count"`
-		Reason string `json:"reason"`
-		Note   string `json:"note"`
+		Kind     string  `json:"kind"`
+		ItemID   int64   `json:"item_id"`
+		Count    int     `json:"count"`
+		VolumeM3 float64 `json:"volume_m3"`
+		Reason   string  `json:"reason"`
+		Note     string  `json:"note"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "некорректный JSON", http.StatusBadRequest)
@@ -73,7 +74,7 @@ func (h *StockHandler) Adjust(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	adj, err := h.repo.AdjustStock(r.Context(), orgID, req.Kind, req.ItemID, req.Count, req.Reason, note, user.UserID)
+	adj, err := h.repo.AdjustStock(r.Context(), orgID, req.Kind, req.ItemID, req.Count, req.Reason, note, user.UserID, req.VolumeM3)
 	switch {
 	case errors.Is(err, repository.ErrOrganizationMembershipNotFound):
 		http.Error(w, "нет доступа к корректировке склада в этой организации", http.StatusForbidden)

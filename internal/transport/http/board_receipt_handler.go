@@ -15,12 +15,14 @@ import (
 )
 
 type receiptBoard struct {
-	HeightMM int    `json:"height_mm"`
-	WidthMM  int    `json:"width_mm"`
-	LengthMM int    `json:"length_mm"`
-	Species  string `json:"species"`
-	Grade    string `json:"grade"`
-	Count    int    `json:"count"`
+	HeightMM  int     `json:"height_mm"`
+	WidthMM   int     `json:"width_mm"`
+	LengthMM  int     `json:"length_mm"`
+	Species   string  `json:"species"`
+	Grade     string  `json:"grade"`
+	Count     int     `json:"count"`
+	BoardType string  `json:"board_type"`
+	VolumeM3  float64 `json:"volume_m3"`
 }
 
 func (b receiptBoard) board() (domain.Board, error) {
@@ -34,14 +36,15 @@ func (b receiptBoard) board() (domain.Board, error) {
 	if err := domain.ValidatePDFText(b.Species, b.Grade); err != nil {
 		return domain.Board{}, err
 	}
-	volume, err := domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, b.Count)
-	if err != nil {
+	board := domain.Board{
+		HeightMM: b.HeightMM, WidthMM: b.WidthMM, LengthMM: b.LengthMM,
+		Species: b.Species, Grade: b.Grade, Count: b.Count,
+		BoardType: b.BoardType, VolumeM3: b.VolumeM3,
+	}
+	if err := board.NormalizeVolume(); err != nil {
 		return domain.Board{}, err
 	}
-	return domain.Board{
-		HeightMM: b.HeightMM, WidthMM: b.WidthMM, LengthMM: b.LengthMM,
-		Species: b.Species, Grade: b.Grade, Count: b.Count, VolumeM3: volume,
-	}, nil
+	return board, nil
 }
 
 func readBoardReceipt(body io.Reader, userID int64) (*domain.BoardReceipt, error) {

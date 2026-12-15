@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -47,17 +48,25 @@ func stockAuthor(ctx context.Context, tx pgx.Tx, orgID, userID int64, allowMaste
 
 func boardForAdjustment(ctx context.Context, tx pgx.Tx, orgID, id int64) (domain.Board, error) {
 	var b domain.Board
-	err := tx.QueryRow(ctx, `SELECT position_number, height_mm, width_mm, length_mm, species, grade, count, volume_m3, price_per_m3
+	err := tx.QueryRow(ctx, `SELECT position_number, height_mm, width_mm, length_mm, species, grade, count, volume_m3, price_per_m3, board_type
 		FROM boards b WHERE organization_id = $1 AND id = $2
 			AND NOT EXISTS (SELECT 1 FROM board_receipts r WHERE r.organization_id = $1
 				AND r.id = b.receipt_id AND r.cancelled_at IS NOT NULL)
 		FOR UPDATE`, orgID, id).
-		Scan(&b.PositionNumber, &b.HeightMM, &b.WidthMM, &b.LengthMM, &b.Species, &b.Grade, &b.Count, &b.VolumeM3, &b.PricePerM3)
+		Scan(&b.PositionNumber, &b.HeightMM, &b.WidthMM, &b.LengthMM, &b.Species, &b.Grade, &b.Count, &b.VolumeM3, &b.PricePerM3, &b.BoardType)
 	return b, err
 }
 
 func boardLabel(b domain.Board) string {
-	label := fmt.Sprintf("Доска №%d · %s · %d×%d мм · %s", b.PositionNumber, b.Species, b.HeightMM, b.WidthMM, lenLabel(b.LengthMM))
+	name := "Доска"
+	if b.BoardType == domain.BoardTypeUnedged {
+		name = "Необрезная доска"
+	}
+	dimensions := strconv.Itoa(b.HeightMM)
+	if b.WidthMM > 0 {
+		dimensions += "×" + strconv.Itoa(b.WidthMM)
+	}
+	label := fmt.Sprintf("%s №%d · %s · %s мм · %s", name, b.PositionNumber, b.Species, dimensions, lenLabel(b.LengthMM))
 	if b.Grade != "" {
 		label += " · сорт " + b.Grade
 	}
@@ -81,8 +90,8 @@ func saveStockAdjustment(ctx context.Context, tx pgx.Tx, orgID int64, a *domain.
 }
 
 // AdjustStock списывает (брак, потеря, свои нужды, другое) или добавляет (излишек) count штук позиции склада
-// и записывает операцию в журнал. Списание пропорционально остатку, излишек считается по размерам.
-func (r *Repository) AdjustStock(ctx context.Context, orgID int64, kind string, itemID int64, count int, reason, note string, userID int64) (*domain.StockAdjustment, error) {
+// и записывает операцию в журнал. Излишек необрезной доски требует фактического замера.
+func (r *Repository) AdjustStock(ctx context.Context, orgID int64, kind string, itemID int64, count int, reason, note string, userID int64, measuredVolume ...float64) (*domain.StockAdjustment, error) {
 	if count <= 0 || count > 1000000 || (reason == "other" && strings.TrimSpace(note) == "") {
 		return nil, errors.New("проверьте количество и причину корректировки")
 	}
@@ -112,24 +121,44 @@ func (r *Repository) AdjustStock(ctx context.Context, orgID int64, kind string, 
 			return nil, err
 		}
 		cnt, vol := b.Count, b.VolumeM3
-		var dv float64
-		if sign < 0 {
-			if count > cnt {
-				return nil, ErrInsufficientStock
-			}
-			dv = domain.ItemVolume(cnt, vol, count)
-		} else {
-			dv, err = domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, count)
-			if err != nil {
-				return nil, fmt.Errorf("%w: %v", ErrStockChanged, err)
-			}
+		newCount := int64(cnt) + int64(sign)*int64(count)
+		if newCount < 0 {
+			return nil, ErrInsufficientStock
 		}
-		newCnt := cnt + sign*count
-		litres := domain.Litres(vol) + int64(sign)*domain.Litres(dv)
-		if dv <= 0 || litres > domain.MaxLitres || newCnt > 2147483647 || (newCnt > 0 && litres <= 0) {
+		if newCount > math.MaxInt32 {
 			return nil, ErrStockChanged
 		}
-		newVol := domain.M3(litres)
+		newCnt := int(newCount)
+		var newVol float64
+		switch {
+		case b.BoardType == domain.BoardTypeEdged:
+			if newCnt > 0 {
+				newVol, err = domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, newCnt)
+				if err != nil {
+					return nil, fmt.Errorf("%w: %v", ErrInvalidAmount, err)
+				}
+			}
+		case sign < 0:
+			dv := domain.ItemVolume(cnt, vol, count)
+			if dv <= 0 {
+				return nil, ErrStockChanged
+			}
+			newVol = domain.M3(domain.Litres(vol) - domain.Litres(dv))
+		default:
+			surplus := b
+			surplus.Count, surplus.VolumeM3 = count, 0
+			if len(measuredVolume) > 0 {
+				surplus.VolumeM3 = measuredVolume[0]
+			}
+			if err := surplus.NormalizeVolume(); err != nil {
+				return nil, fmt.Errorf("%w: %v", ErrInvalidAmount, err)
+			}
+			litres := domain.Litres(vol) + domain.Litres(surplus.VolumeM3)
+			if litres > domain.MaxLitres {
+				return nil, ErrStockChanged
+			}
+			newVol = domain.M3(litres)
+		}
 		if _, err := tx.Exec(ctx, `UPDATE boards SET count = $2, volume_m3 = $3 WHERE organization_id = $1 AND id = $4`, orgID, newCnt, newVol, itemID); err != nil {
 			return nil, err
 		}

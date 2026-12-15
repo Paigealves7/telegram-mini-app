@@ -15,8 +15,8 @@ var (
 
 func round3(v float64) float64 { return math.Round(v*1000) / 1000 }
 
-// consumeLog списывает только фактически выбранные штуки. Объём без штук
-// означает часть бревна, кроме однозначного списания всего остатка.
+// Одно бревно списываем пропорционально остатку. Для группы допускаем
+// фактический замер. Частичное списание только по объёму не меняет штуки.
 func consumeLog(remVol float64, remCount, count int, volume float64) (float64, int, error) {
 	if count < 0 || volume < 0 || math.IsNaN(volume) || math.IsInf(volume, 0) || (count == 0 && volume == 0) {
 		return 0, 0, fmt.Errorf("%w: укажите количество брёвен или объём", ErrInvalidSawing)
@@ -31,14 +31,15 @@ func consumeLog(remVol float64, remCount, count int, volume float64) (float64, i
 	if count == remCount || (count == 0 && volume == remVol) {
 		return 0, 0, nil
 	}
-	if volume == 0 {
+	litres, used := int64(math.Round(remVol*1000)), int64(math.Round(volume*1000))
+	if volume == 0 || (count == 1 && volume < remVol) {
 		// В БД объём точен до литра. Делим до умножения, чтобы избежать
 		// переполнения int64 даже при максимальном числе брёвен (INT).
-		litres, n, k := int64(math.Round(remVol*1000)), int64(remCount), int64(count)
-		volume = float64(litres/n*k+(litres%n*k+n/2)/n) / 1000
+		n, k := int64(remCount), int64(count)
+		used = litres/n*k + (litres%n*k+n/2)/n
 	}
-	if volume <= 0 || volume >= remVol {
+	if used <= 0 || used >= litres {
 		return 0, 0, fmt.Errorf("%w: для части позиции укажите объём от 0,001 м³ и меньше остатка", ErrInvalidSawing)
 	}
-	return round3(remVol - volume), remCount - count, nil
+	return float64(litres-used) / 1000, remCount - count, nil
 }

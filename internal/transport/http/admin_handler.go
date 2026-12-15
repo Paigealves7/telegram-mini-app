@@ -92,7 +92,6 @@ func (h AdminHandler) UpdateBoard(w http.ResponseWriter, r *http.Request) {
 		domain.Board
 		Expected *domain.Board `json:"expected"`
 		Count    *int          `json:"count"`
-		VolumeM3 *float64      `json:"volume_m3"`
 		Reason   string        `json:"reason"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -109,15 +108,13 @@ func (h AdminHandler) UpdateBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	b.ID, b.Species, b.Grade = id, strings.TrimSpace(b.Species), strings.TrimSpace(b.Grade)
 	if b.Species == "" || len([]rune(b.Species)) > 64 || len([]rune(b.Grade)) > 64 ||
-		b.HeightMM <= 0 || b.WidthMM <= 0 || b.LengthMM <= 0 ||
+		b.HeightMM <= 0 || b.WidthMM < 0 || b.LengthMM <= 0 ||
 		b.HeightMM > math.MaxInt32 || b.WidthMM > math.MaxInt32 || b.LengthMM > math.MaxInt32 {
 		http.Error(w, "укажите породу, сорт и корректные размеры доски", http.StatusBadRequest)
 		return
 	}
-	if req.Count == nil || req.VolumeM3 == nil || *req.Count < 0 || *req.Count > math.MaxInt32 ||
-		!validStockNumber(*req.VolumeM3, 1e9, 1000) || *req.VolumeM3 != domain.M3(domain.Litres(*req.VolumeM3)) ||
-		(*req.Count == 0) != (*req.VolumeM3 == 0) {
-		http.Error(w, "укажите количество и объём досок, до трёх знаков после запятой", http.StatusBadRequest)
+	if req.Count == nil || *req.Count < 0 || *req.Count > math.MaxInt32 {
+		http.Error(w, "укажите допустимое количество досок", http.StatusBadRequest)
 		return
 	}
 	if b.PricePerM3 != nil && !domain.ValidMoney(*b.PricePerM3) {
@@ -128,7 +125,7 @@ func (h AdminHandler) UpdateBoard(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	b.Count, b.VolumeM3 = *req.Count, *req.VolumeM3
+	b.Count = *req.Count
 	actor, _ := currentUser(r)
 	adminResult(w, r, "не удалось сохранить позицию склада", h.repo.UpdateBoard(r.Context(), orgID, b, *req.Expected, actor.UserID, reason))
 }
