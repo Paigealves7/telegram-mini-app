@@ -38,6 +38,8 @@ func writePDFError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, repository.ErrOrderNotFound):
 		http.Error(w, "заказ не найден", http.StatusNotFound)
+	case errors.Is(err, repository.ErrOrderCanceledPDF):
+		http.Error(w, repository.ErrOrderCanceledPDF.Error(), http.StatusConflict)
 	case errors.Is(err, service.ErrPDFFonts):
 		http.Error(w, "на сервере не установлены шрифты для PDF", http.StatusServiceUnavailable)
 	default:
@@ -153,10 +155,8 @@ func (h *OrderHandler) ServePDF(w http.ResponseWriter, r *http.Request) {
 		writePDFError(w, err)
 		return
 	}
-	// После сброса номер может принадлежать другому заказу. Проверяем запись
-	// повторно, чтобы сброс между запросами сборки PDF тоже не раскрыл данные.
-	order, err := h.repo.GetOrderByID(r.Context(), orgID, id)
-	if err != nil || doc.OrderCreatedAt.UnixMicro() != createdAt || order.CreatedAt.UnixMicro() != createdAt {
+	// BuildOrderPDF повторно проверяет заказ после вёрстки. Сверяем подпись с этой записью.
+	if doc.OrderCreatedAt.UnixMicro() != createdAt {
 		http.Error(w, "ссылка недействительна или устарела, запросите новую в приложении", http.StatusGone)
 		return
 	}

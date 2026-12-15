@@ -8,31 +8,37 @@ import (
 )
 
 var (
-	ErrLogNotFound      = errors.New("партия сырья не найдена")
-	ErrInsufficientLogs = errors.New("недостаточно сырья в партии")
+	ErrLogNotFound      = errors.New("позиция сырья не найдена")
+	ErrInsufficientLogs = errors.New("недостаточно сырья в позиции")
+	ErrInvalidSawing    = errors.New("некорректный распил")
 )
-
-const volumeTolerance = 0.0005 // допуск на округление объёма до 3 знаков
 
 func round3(v float64) float64 { return math.Round(v*1000) / 1000 }
 
-// consumeLog считает остаток партии бревен после распила used м³.
-// Число бревен пересчитывается пропорционально объёму; пока объём остаётся, в партии не меньше одного бревна.
-func consumeLog(remVol float64, remCount int, used float64) (newVol float64, newCount int, err error) {
-	if used > remVol+volumeTolerance {
-		left := strings.Replace(fmt.Sprintf("%.3f", remVol), ".", ",", 1)
-		return 0, 0, fmt.Errorf("%w: осталось %s м³", ErrInsufficientLogs, left)
+// consumeLog списывает только фактически выбранные штуки. Объём без штук
+// означает часть бревна, кроме однозначного списания всего остатка.
+func consumeLog(remVol float64, remCount, count int, volume float64) (float64, int, error) {
+	if count < 0 || volume < 0 || math.IsNaN(volume) || math.IsInf(volume, 0) || (count == 0 && volume == 0) {
+		return 0, 0, fmt.Errorf("%w: укажите количество брёвен или объём", ErrInvalidSawing)
 	}
-	newVol = round3(remVol - used)
-	if newVol < volumeTolerance {
+	if volume != round3(volume) {
+		return 0, 0, fmt.Errorf("%w: укажите объём брёвен с точностью до 0,001 м³", ErrInvalidSawing)
+	}
+	if remCount <= 0 || remVol <= 0 || count > remCount || volume > remVol {
+		left := strings.Replace(fmt.Sprintf("%.3f", remVol), ".", ",", 1)
+		return 0, 0, fmt.Errorf("%w: осталось %d шт., %s м³", ErrInsufficientLogs, remCount, left)
+	}
+	if count == remCount || (count == 0 && volume == remVol) {
 		return 0, 0, nil
 	}
-	newCount = int(math.Round(float64(remCount) * newVol / remVol))
-	if newCount < 1 {
-		newCount = 1
+	if volume == 0 {
+		// В БД объём точен до литра. Делим до умножения, чтобы избежать
+		// переполнения int64 даже при максимальном числе брёвен (INT).
+		litres, n, k := int64(math.Round(remVol*1000)), int64(remCount), int64(count)
+		volume = float64(litres/n*k+(litres%n*k+n/2)/n) / 1000
 	}
-	if newCount > remCount {
-		newCount = remCount
+	if volume <= 0 || volume >= remVol {
+		return 0, 0, fmt.Errorf("%w: для части позиции укажите объём от 0,001 м³ и меньше остатка", ErrInvalidSawing)
 	}
-	return newVol, newCount, nil
+	return round3(remVol - volume), remCount - count, nil
 }

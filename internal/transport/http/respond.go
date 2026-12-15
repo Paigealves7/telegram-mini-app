@@ -93,10 +93,10 @@ func respondError(w http.ResponseWriter, r *http.Request, what string, err error
 	case errors.Is(err, domain.ErrPDFText):
 		http.Error(w, domain.ErrPDFText.Error(), http.StatusBadRequest)
 		return
-	case errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrInsufficientLogs):
+	case errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrInsufficientLogs), errors.Is(err, repository.ErrStockChanged):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
-	case errors.Is(err, repository.ErrSawingYieldExceedsInput):
+	case errors.Is(err, repository.ErrSawingYieldExceedsInput), errors.Is(err, repository.ErrInvalidSawing), errors.Is(err, repository.ErrInvalidAmount):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	case errors.Is(err, repository.ErrBoardNotFound), errors.Is(err, repository.ErrBoardEmpty), errors.Is(err, repository.ErrLogNotFound):

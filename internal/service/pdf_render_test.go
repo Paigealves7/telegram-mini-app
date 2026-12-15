@@ -27,8 +27,9 @@ func TestRenderLegacyOrderPDF(t *testing.T) {
 	order.Notes = "Погрузка🪵\x00☀️"
 	lines := sampleLines()
 	lines[0].Species, lines[0].Grade = "Со🌲сна", "А✅"
+	lines[0].Price, lines[0].VolumeM3 = 12345, 0.009
 	author := pdfResponsible(&domain.User{DisplayName: "Иван 👷 Фёдоров", TGUsername: "foreman", Role: domain.RoleMaster})
-	data, err := s.renderWith(s.active, order, lines, "Клиент🚚", author, 0, "Лес🔥", "И\u200dНН 123")
+	data, err := s.renderWith(s.active, order, lines, "Клиент🚚", author, 0.01, "Лес🔥", "И\u200dНН 123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,6 +51,7 @@ func TestRenderLegacyOrderPDF(t *testing.T) {
 	for text, want := range map[string]int{
 		"Ответственный:": 1, "Иван Фёдоров": 2, "foreman": 0, "@": 0,
 		"Сосна": 1, "сорт А": 1, "Погрузка": 1, "Клиент": 1, "ИНН 123": 3,
+		"111,11": 2, "211,11": 2, "211,10": 1, "11 копеек": 1,
 	} {
 		var encoded bytes.Buffer
 		if err := binary.Write(&encoded, binary.BigEndian, utf16.Encode([]rune(text))); err != nil {

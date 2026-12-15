@@ -18,6 +18,14 @@ func (r *Repository) CreateBoardReceipt(ctx context.Context, orgID int64, receip
 	if len(receipt.Boards) == 0 {
 		return errors.New("добавьте хотя бы одну позицию досок")
 	}
+	for i := range receipt.Boards {
+		b := &receipt.Boards[i]
+		volume, err := domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, b.Count)
+		if err != nil {
+			return err
+		}
+		b.VolumeM3 = volume
+	}
 	tx, err := r.beginNumberedWrite(ctx, orgID)
 	if err != nil {
 		return err

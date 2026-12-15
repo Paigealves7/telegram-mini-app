@@ -425,8 +425,16 @@ article.order-card{display:flex;flex-direction:column;container-type:inline-size
 .form-row-head .lnk,.form-row .lnk{padding:8px 0}
 .form-row-tools{margin-bottom:16px}
 .form-row-tools .btn{flex:1 1 auto;width:auto;min-height:42px;padding:0 12px;font-size:14px}
-.form-row[data-form-row="sawnboard"] .num button{width:40px;flex:none}
-.form-row[data-form-row="sawnboard"] .num input{padding-inline:4px}
+#sawing-stock{grid-column:1/-1;min-width:0;display:grid;gap:10px;margin-bottom:16px}
+#sawing-stock .hint{font-size:13px;line-height:1.45;margin:0}
+#sawing-stock .form-row{padding-block:8px 12px;overflow-wrap:anywhere}
+#sawing-stock .form-row-head{flex-wrap:nowrap;margin-bottom:10px}
+#sawing-stock .form-row-head>div{min-width:0}
+#sawing-stock .lnk{min-height:44px;padding-inline:8px}
+#sawing-stock .fld{margin:0}
+#sawing-stock .fld input{padding-inline:10px;height:44px;font-variant-numeric:tabular-nums}
+#sawing-stock .form-row.selected{border-color:var(--line2);background:var(--s2)}
+#sawing-stock .form-error{font-size:13px;margin:6px 0 0}
 .li[data-a="loggroup"] .li-e>span,.log-diameters .li-e>span,.log-group-balance span{white-space:nowrap}
 .log-group-action{margin:14px 0;transition:transform 100ms var(--ease)}
 .log-diameters .li{min-height:48px;margin-top:6px;padding-block:8px}
@@ -864,17 +872,18 @@ body.noauth #subscription-banner:not([hidden]){display:none}
 .receipt-actions .btn{width:auto;min-width:0;min-height:44px;padding:8px 14px;font-size:14px;border-radius:var(--r-fld)}
 .receipt-lines{display:grid;gap:6px;color:var(--t2)}
 .receipt-lines b{color:var(--t1);white-space:nowrap}
-:is([data-view="receipt"],[data-active-form="receipt"]) #sb>p.mut{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
-[data-form-row="receiptboard"] .fgrid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
-[data-form-row="receiptboard"] .fld.half .num input{padding:0}
-[data-form-row="receiptboard"] .fld input[readonly]{text-align:center;font-variant-numeric:tabular-nums}
+:is([data-view="receipt"],[data-active-form="receipt"],[data-view="sawing"],[data-active-form="sawing"]) #sb>p.mut{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
+:is([data-form-row="receiptboard"],[data-form-row="sawnboard"],#sawing-stock) .fgrid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+#sawing-stock .fgrid{row-gap:10px}
+:is([data-form-row="receiptboard"],[data-form-row="sawnboard"]) .fld.half .num input{padding:0}
+:is([data-form-row="receiptboard"],[data-form-row="sawnboard"]) .fld input[readonly]{text-align:center;font-variant-numeric:tabular-nums}
 @media(max-width:440px){
  .receipt-actions .btn{flex:1;padding:8px 4px;font-size:13px}
  :is([data-view="receipt"],[data-view="receipts"]) #sb .two .btn{min-width:0;padding:8px;font-size:14px}
- [data-form-row="receiptboard"] .fld.half .num button{width:30px}
- [data-form-row="receiptboard"] .fld.half :is(input,select){padding-inline:8px}
+ :is([data-form-row="receiptboard"],[data-form-row="sawnboard"]) .fld.half .num button{width:30px}
+ :is([data-form-row="receiptboard"],[data-form-row="sawnboard"]) .fld.half :is(input,select){padding-inline:8px}
 }
-@media(max-width:359px){[data-form-row="receiptboard"] .fld.half{grid-column:span 2}}
+@media(max-width:359px){:is([data-form-row="receiptboard"],[data-form-row="sawnboard"],#sawing-stock) .fld.half{grid-column:span 2}}
 </style>
 </head>
 <body class="noauth">
@@ -896,13 +905,16 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const NF = {};
 /* Длина в метрах: 6000 -> «6 м», 4500 -> «4,5 м» */
-const lenM = mm => fmt(mm / 1000, 2) + ' м';
+const lenM = mm => fmt(mm / 1000, 3) + ' м';
 /* Доска по-человечески: «Доска 50×150 · 6 м · Сосна, сорт 1» (без технических номеров) */
 const boardTitle = b => `Доска ${b.height_mm}×${b.width_mm}`;
 const boardLabel = b => `${boardTitle(b)} · ${lenM(b.length_mm)} · ${b.species || 'порода не указана'}${b.grade ? ', сорт ' + b.grade : ''}`;
 const fmt = (n, d = 1) => (NF[d] || (NF[d] = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: d}))).format(+n || 0);
 const sum = (a, k) => a.reduce((s, x) => s + (+x[k] || 0), 0);
-const pad = n => String(n).padStart(2, '0'), ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+let businessDate = new Intl.DateTimeFormat('sv-SE', {timeZone: 'UTC'});
+const businessToday = () => businessDate.format(new Date());
+const calendarDate = key => new Date(key + 'T12:00:00Z');
+const isoDate = d => d.toISOString().slice(0, 10);
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; };
 const ST = {new: 'Новый', in_progress: 'В работе', completed: 'Завершён', canceled: 'Отменён'};
 const ROLE = {manager: 'Руководитель', master: 'Мастер', worker: 'Сотрудник', pending: 'Ожидает подтверждения'};
@@ -1074,6 +1086,7 @@ async function api(path, opts = {}) {
     if (r.status === 402 && path !== '/config' && S.org && !S.org.is_expired) void loadConfig();
     if (r.status === 401 || r.status === 403) throw new Error(message || 'Нет доступа. Возможно, нужно войти снова.');
     if (r.status >= 500) throw new Error(message || 'На сервере произошла ошибка. Попробуйте позже.');
+    if (r.status === 409) throw Object.assign(new Error(message || 'Данные изменились. Обновите страницу.'), {status: r.status});
     throw new Error(message || (r.status === 400 ? 'Проверьте введённые данные.' : `Не удалось выполнить запрос (${r.status}).`));
   }
   if (text && data === null) throw new Error('Сервер вернул некорректный ответ. Попробуйте позже.');
@@ -1145,12 +1158,15 @@ async function loadConfig({open, forceChoice = false, background = false} = {}) 
     const id = forceChoice || unavailablePreview ? 0 : selected;
     const current = S.cur;
     const previousRole = S.role;
-    if (background && id === S.orgId && c.role === previousRole && superAdmin === S.isSuperAdmin && (id || !c.organizations?.length)) return true;
+    const unchangedAccess = background && id === S.orgId && c.role === previousRole &&
+      superAdmin === S.isSuperAdmin && (id || !c.organizations?.length);
+    if (c.time_zone !== CFG.time_zone) businessDate = new Intl.DateTimeFormat('sv-SE', {timeZone: c.time_zone || 'UTC'});
     if (id !== S.orgId || (id && !superAdmin && previousRole !== c.role)) resetOrgState(id);
     if (!superAdmin || unavailablePreview || forceChoice) clearRolePreview();
     CFG = {...CFG, ...c};
     S.orgs = (c.organizations || []).filter(org => org.is_active);
     S.org = id ? c.organization || null : null;
+    if (unchangedAccess) { renderSubscription(); return true; }
     S.orgId = id;
     localStorage.setItem('org_id', id || '');
     S.isSuperAdmin = superAdmin;
@@ -1179,19 +1195,19 @@ async function loadConfig({open, forceChoice = false, background = false} = {}) 
     if (version === configVersion) loadingConfig = false;
   }
 }
-async function loadBoards() {
-  const epoch = orgEpoch, limit = 1000, boards = new Map();
+async function loadPages(path, limit, stopAfter) {
+  const epoch = orgEpoch, items = new Map();
   for (let offset = 0; ; offset += limit) {
-    const page = await safe(`/boards?limit=${limit}&offset=${offset}`);
+    const page = await safe(`${path}?limit=${limit}&offset=${offset}`);
     if (epoch !== orgEpoch) throw staleRequest;
     if (!page) return null;
-    for (const board of page) boards.set(board.id, board);
-    if (page.length < limit) return [...boards.values()];
+    for (const item of page) items.set(item.id, item);
+    if (page.length < limit || stopAfter?.(page[page.length - 1])) return [...items.values()];
   }
 }
 async function loadStock() {
   const epoch = orgEpoch;
-  const [b, l, f] = await Promise.all([loadBoards(), safe('/logs'), safe('/firewood/stock')]);
+  const [b, l, f] = await Promise.all([loadPages('/boards', 1000), loadPages('/logs', 500), safe('/firewood/stock')]);
   if (epoch !== orgEpoch) throw staleRequest;
   if (b) D.boards = b;
   if (l) D.logs = l;
@@ -1315,13 +1331,18 @@ const li = (t, s, v, s2, o = {}) => { const tag = o.a ? 'button' : 'div'; return
 const grp = (h, b, rows) => `<section class="card-group"><h2 class="grp"><span>${h}</span>${b ? `<b>${b}</b>` : ''}</h2>${rows}</section>`;
 const fail = (m, v) => `<div class="empty"><span class="eic">${ic('warn')}</span><b>${m}</b><button class="btn ghost" data-a="go" data-v="${v}">Повторить</button></div>`;
 const none = (t, s) => `<div class="empty"><span class="eic">${ic('inbox')}</span><b>${t}</b>${s ? `<span>${s}</span>` : ''}</div>`;
-const dayKey = s => { if (!s) return ''; const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T00:00:00') : new Date(s); return isNaN(d) ? '' : ymd(d); };
+const dayKey = s => {
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  return isNaN(d) ? '' : businessDate.format(d);
+};
 const dayLabel = k => {
   if (!k) return 'Без даты';
-  const n = new Date(), d = new Date(k + 'T00:00:00');
-  if (k === ymd(n)) return 'Сегодня';
-  if (k === ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1))) return 'Вчера';
-  return d.toLocaleDateString('ru-RU', d.getFullYear() === n.getFullYear() ? {day: 'numeric', month: 'long'} : {day: 'numeric', month: 'long', year: 'numeric'});
+  const n = calendarDate(businessToday()), d = calendarDate(k);
+  if (k === isoDate(n)) return 'Сегодня';
+  if (k === isoDate(new Date(+n - 86400000))) return 'Вчера';
+  return d.toLocaleDateString('ru-RU', {timeZone: 'UTC', day: 'numeric', month: 'long', year: d.getUTCFullYear() === n.getUTCFullYear() ? undefined : 'numeric'});
 };
 const byDay = (list, kf, rf) => { const g = new Map(); list.forEach(x => { const k = dayKey(kf(x)); if (!g.has(k)) g.set(k, []); g.get(k).push(x); }); return [...g].map(([k, a]) => grp(dayLabel(k), '', a.map(rf).join(''))).join(''); };
 const lines = a => a.map(l => `<span>${esc(l)}</span>`).join('');
@@ -1335,25 +1356,42 @@ function orderStatusButtons(o, detail = false) {
 const STC = {new: '#d8c7a1', in_progress: '#9db8d8', completed: '#86d4ae', canceled: '#e8a29a'};
 const SI = {new: 'sNew', in_progress: 'sProg', completed: 'sDone', canceled: 'sCanc'};
 const stl = (s, big) => `<span class="st" style="--c:${STC[s] || '#a1a1aa'}">${big && SI[s] ? ic(SI[s]) : '<i></i>'}${esc(ST[s] || s)}</span>`;
-const odate = (o, f) => { const d = o.created_at ? new Date(o.created_at) : null; return d && !isNaN(d) ? d.toLocaleDateString('ru-RU', f) : ''; };
+const odate = (o, f) => { const d = o.created_at ? new Date(o.created_at) : null; return d && !isNaN(d) ? d.toLocaleDateString('ru-RU', {...f, timeZone: CFG.time_zone}) : ''; };
 /* сумма заказа — только если сервер её отдаёт */
 const osum = o => +o.total_price || +o.total_amount || 0;
-const sdate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleDateString('ru-RU', {day: 'numeric', month: 'short'}) : ''; };
+const sdate = s => {
+  const key = dayKey(s);
+  return key ? calendarDate(key).toLocaleDateString('ru-RU', {timeZone: 'UTC', day: 'numeric', month: 'short'}) : '';
+};
 const oPaid = o => +o.paid_amount || 0;
-const oDue = o => Math.max(osum(o) - oPaid(o), 0);
-const payTxt = o => { const t = osum(o); if (t <= 0 || o.status === 'canceled') return ''; return oPaid(o) >= t - .005 ? 'оплачен' : oPaid(o) > 0 ? 'долг ' + fmt(oDue(o), 0) + ' ₽' : 'не оплачен'; };
+// Деньги считаем в копейках, объёмы в литрах. Произведение может превышать предел точных целых Number.
+function fixedUnits(value, digits) {
+  const text = String(value).trim().replace(',', '.');
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return NaN;
+  const [whole, fraction = ''] = text.split('.');
+  if (fraction.length > digits) return NaN;
+  const units = Number(whole + fraction.padEnd(digits, '0'));
+  return Number.isSafeInteger(units) ? units : NaN;
+}
+const maxCents = 999999999999;
+const maxPaymentCents = 100000000000;
+const cents = n => fixedUnits(n, 2);
+const moneySum = (rows, get) => rows.reduce((sum, row) => sum + cents(get(row)), 0) / 100;
+const lineCents = (priceCents, litres) => (BigInt(priceCents) * BigInt(litres) + 500n) / 1000n;
+const oDue = o => Math.max(cents(osum(o)) - cents(oPaid(o)), 0) / 100;
+const payTxt = o => { const t = osum(o); if (t <= 0 || o.status === 'canceled') return ''; return oDue(o) === 0 ? 'оплачен' : oPaid(o) > 0 ? 'долг ' + fmt(oDue(o), 2) + ' ₽' : 'не оплачен'; };
 const onum = o => o?.order_number || '—';
 const orderNumberFor = id => onum(D.orders.find(o => o.id == id) || D.debts.find(o => o.order_id == id));
-const orderContents = o => [...(o.items || []).map(p => { const b = p.height_mm ? p : D.boards.find(x=>x.id==p.board_id) || p; return `${b.height_mm ? boardTitle(b) + ' · ' + lenM(b.length_mm) : p.position_number ? 'Доски · позиция №' + p.position_number : 'Доски'} — ${fmt(p.count,0)} шт${p.volume_m3 != null ? ' · '+fmt(p.volume_m3,3)+' м³' : ''}`; }), ...(o.firewood_items || []).map(p=>`${FW_NAMES[p.kind] || 'Дрова'} — ${fmt(p.volume_m3,3)} м³`)];
-const oRow = o => { const t = osum(o), paid=oPaid(o), contents=orderContents(o); if(o.status==='completed' && oDue(o)<=.005) return `<button class="order-card order-compact" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))} · ${esc(sdate(o.created_at))}</b><small>${esc(D.con[o.contractor_id]||'Клиент не указан')}</small></span><span class="compact-total"><b>${fmt(t,0)} ₽</b><small>✓ Оплачен</small></span><span class="compact-content">${esc(contents.join('; '))}</span></button>`; return `<article class="order-card">
+const orderContents = o => [...(o.items || []).map(p => `${p.height_mm ? boardLabel(p) : p.position_number ? 'Доски · позиция №' + p.position_number : 'Доски'} — ${fmt(p.count,0)} шт${p.volume_m3 != null ? ' · '+fmt(p.volume_m3,3)+' м³' : ''}`), ...(o.firewood_items || []).map(p=>`${FW_NAMES[p.kind] || 'Дрова'} — ${fmt(p.volume_m3,3)} м³`)];
+const oRow = o => { const t = osum(o), paid=oPaid(o), contents=orderContents(o); if(o.status==='completed' && oDue(o)===0) return `<button class="order-card order-compact" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))} · ${esc(sdate(o.created_at))}</b><small>${esc(D.con[o.contractor_id]||'Клиент не указан')}</small></span><span class="compact-total"><b>${fmt(t,2)} ₽</b><small>✓ Оплачен</small></span><span class="compact-content">${esc(contents.join('; '))}</span></button>`; return `<article class="order-card">
 <button class="order-head" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))}</b><small>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</small></span>${stl(o.status)}</button>
 ${contents.length ? `<div class="order-content">${contents.map(x=>`<span>${esc(x)}</span>`).join('')}</div>` : ''}
-<div class="payment-summary"><span>Оплачено <b>${fmt(paid,0)}&nbsp;₽</b></span><span>${o.status==='canceled' ? 'Отменён' : 'Долг '+fmt(oDue(o),0)+' ₽'}</span></div>
+<div class="payment-summary"><span>Оплачено <b>${fmt(paid,2)}&nbsp;₽</b></span><span>${o.status==='canceled' ? 'Отменён' : 'Долг '+fmt(oDue(o),2)+' ₽'}</span></div>
 <div class="bar"><i style="--w:${t>0 ? Math.min(100,paid/t*100) : 0}%"></i></div>
-<div class="order-meta"><span>${esc(odate(o,{day:'numeric',month:'short'}))}</span><b>${fmt(t,0)} ₽</b></div>
-<div class="order-actions">${canOrd() && o.status!=='canceled' && t>0 ? `<button data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}${canOrd() && isOpen(o) ? `<button class="primary" data-a="done" data-v="${esc(o.id)}">Завершить</button>` : ''}<button data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>${orderStatusButtons(o)}</div></article>`; };
+<div class="order-meta"><span>${esc(odate(o,{day:'numeric',month:'short'}))}</span><b>${fmt(t,2)} ₽</b></div>
+<div class="order-actions">${canOrd() && o.status!=='canceled' && t>0 ? `<button data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}${canOrd() && isOpen(o) ? `<button class="primary" data-a="done" data-v="${esc(o.id)}">Завершить</button>` : ''}${o.status !== 'canceled' ? `<button data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>` : ''}${orderStatusButtons(o)}</div></article>`; };
 const pl = (n, f) => { n = Math.abs(n) % 100; const k = n % 10; return n > 10 && n < 20 ? f[2] : k > 1 && k < 5 ? f[1] : k === 1 ? f[0] : f[2]; };
-const fmtR = n => n >= 1e6 ? fmt(n / 1e6, 1) + ' млн' : fmt(n, 0);
+const fmtR = n => fmt(n, 2);
 const tot = (a, f) => a.reduce((x, y) => x + (+f(y) || 0), 0);
 const tots = a => `<div class="tots" style="--n:${a.length}">${a.map(([l, v]) => `<div class="tt"><span class="tt-l">${l}</span><b class="tt-v">${v}</b></div>`).join('')}</div>`;
 const LOW_STOCK_PCS = 20; // порог «мало на складе»: остаток позиции, шт
@@ -1361,14 +1399,14 @@ const lowTag = t => `<span class="tag">${t}</span>`;
 const when = s => {
   const k = dayKey(s); if (!k) return '';
   const raw = String(s), has = /[T ]\d{2}:\d{2}/.test(raw) && !/[T ]00:00/.test(raw);
-  return dayLabel(k) + (has ? ', ' + new Date(s).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}) : '');
+  return dayLabel(k) + (has ? ', ' + new Date(s).toLocaleTimeString('ru-RU', {timeZone: CFG.time_zone, hour: '2-digit', minute: '2-digit'}) : '');
 };
 
 /* ---------- главный экран ---------- */
 function rng(r) {
-  const e = new Date(), s = new Date();
-  if (r === 'week') s.setDate(s.getDate() - 6); else if (r === 'month') s.setDate(1); else if (r === 'year') { s.setMonth(0); s.setDate(1); }
-  return [ymd(s), ymd(e)];
+  const e = businessToday(), s = calendarDate(e);
+  if (r === 'week') s.setUTCDate(s.getUTCDate() - 6); else if (r === 'month') s.setUTCDate(1); else if (r === 'year') s.setUTCMonth(0, 1);
+  return [isoDate(s), e];
 }
 const sQ = (a, b) => `/statistics?start_date=${encodeURIComponent(a)}&end_date=${encodeURIComponent(b)}&compare=previous`;
 
@@ -1378,15 +1416,17 @@ const quickActions = () => [canOrd() && ['arrival','Приход леса','arri
 const quickBar = () => quickActions().map(([k,l,i]) => `<button class="quick-btn" data-a="new" data-v="${k}">${ic(i)}<span>${l}</span></button>`).join('');
 function homeOrderRow(o) {
   const total=osum(o), paid=oPaid(o), percent=total>0 ? Math.min(100,Math.max(0,Math.round(paid/total*100))) : 0;
-  return `<button class="home-order" data-a="order" data-v="${esc(o.id)}"><span><strong>Заказ №${esc(onum(o))}</strong><small>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</small></span><span class="order-money"><b>${fmt(total,0)} ₽</b><small>Оплачено ${percent}%</small><i class="track"><i style="width:${percent}%"></i></i></span>${stl(o.status)}</button>`;
+  return `<button class="home-order" data-a="order" data-v="${esc(o.id)}"><span><strong>Заказ №${esc(onum(o))}</strong><small>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</small></span><span class="order-money"><b>${fmt(total,2)} ₽</b><small>Оплачено ${percent}%</small><i class="track"><i style="width:${percent}%"></i></i></span>${stl(o.status)}</button>`;
 }
 async function vHome() {
+  const epoch = orgEpoch;
   const v = $('#view');
   v.innerHTML = `<div class="quickbar">${quickBar()}</div><div id="hd">${sk(4)}</div>`;
-  const [stockOK, orders] = await Promise.all([loadStock(), canOrd() ? safe('/orders') : [], ensureCon()]);
-  if (S.cur !== 'home' || !$('#hd')) return;
+  const [stockOK, orders] = await Promise.all([loadStock(), canOrd() ? loadPages('/orders', 200) : [], ensureCon()]);
+  if (epoch !== orgEpoch || S.cur !== 'home' || !$('#hd')) return;
   if (!stockOK) { $('#hd').innerHTML = fail('Не удалось загрузить остатки', 'home'); return; }
-  if (orders) D.orders = orders;
+  if (!orders) { $('#hd').innerHTML = fail('Не удалось загрузить заказы', 'home'); return; }
+  D.orders = orders;
   const bv = sum(D.boards,'volume_m3'), bc = sum(D.boards,'count'), lv = sum(D.logs,'volume_m3');
   const open = D.orders.filter(isOpen), ready = (+D.fw.split_m3 || 0) + (+D.fw.round_m3 || 0);
   const batches = new Set(D.logs.map(x=>x.arrival_id)).size;
@@ -1397,7 +1437,7 @@ async function vHome() {
     ${metric('Готовые дрова',fmt(ready,2)+' м³','Колотые и чурбаки','firewood')}
     ${canOrd() ? metric('Активные заказы',orders ? open.length : '—',orders ? 'В работе' : 'Не удалось загрузить','orders') : metric('Производство','Распил','Перейти в журнал','journal')}
     </div><div class="shift-grid"><section id="tdy" class="workspace-card"></section>
-    ${canOrd() ? `<section class="workspace-card shift-orders"><div class="sh"><h2>Заказы в работе <span class="tag">${open.length}</span></h2><button class="lnk" data-a="go" data-v="orders">Все →</button></div>${orders ? (open.length ? open.slice(0,3).map(homeOrderRow).join('') : '<div class="order-empty"><strong>Открытых заказов нет</strong><button class="lnk" data-a="new" data-v="order">+ Создать заказ</button></div>') : '<p class="mut">Заказы временно недоступны</p>'}${orders && open.length ? `<div class="open-balance"><span>К оплате по открытым заказам</span><b>${fmt(tot(open,o=>Math.max(0,osum(o)-oPaid(o))),0)} ₽</b></div>` : ''}</section>` : ''}
+    ${canOrd() ? `<section class="workspace-card shift-orders"><div class="sh"><h2>Заказы в работе <span class="tag">${open.length}</span></h2><button class="lnk" data-a="go" data-v="orders">Все →</button></div>${orders ? (open.length ? open.slice(0,3).map(homeOrderRow).join('') : '<div class="order-empty"><strong>Открытых заказов нет</strong><button class="lnk" data-a="new" data-v="order">+ Создать заказ</button></div>') : '<p class="mut">Заказы временно недоступны</p>'}${orders && open.length ? `<div class="open-balance"><span>К оплате по открытым заказам</span><b>${fmt(moneySum(open, oDue),2)} ₽</b></div>` : ''}</section>` : ''}
     </div><section id="rcn" class="workspace-card">${sk(3)}</section>`;
   v.prepend($('.metrics'));
   run(homeExtra());
@@ -1405,10 +1445,12 @@ async function vHome() {
 /* «Сегодня», изменение за 7 дней, последние действия: считаем из журналов, которые уже отдаёт API */
 async function homeExtra() {
   const panel = $('#tdy');
-  const q = u => safe(u);
-  const [arr, saw, sal, wood] = await Promise.all([canOrd() ? q('/arrivals?limit=100') : null, S.role !== 'master' ? q('/sawing?limit=100') : null, canOrd() ? q('/sales?limit=100') : null, canOrd() ? q('/firewood/arrivals?limit=100') : null]);
+  const td = businessToday();
+  // Журналы отсортированы от новых дат к старым.
+  const q = (path, field) => loadPages(path, 100, last => dayKey(last[field]) < td);
+  const [arr, saw, sal, wood] = await Promise.all([canOrd() ? q('/arrivals', 'arrival_date') : null, S.role !== 'master' ? q('/sawing', 'date') : null, canOrd() ? q('/sales', 'created_at') : null, canOrd() ? q('/firewood/arrivals', 'arrival_date') : null]);
   if (!panel.isConnected) return;
-  const td=ymd(new Date()), sIn=x=>sum(x.logs||[],'volume_m3'), sOut=x=>sum(x.boards||[],'volume_m3');
+  const sIn=x=>sum(x.logs||[],'volume_m3'), sOut=x=>sum(x.boards||[],'volume_m3');
   const today=(rows,date,volume)=>tot(rows.filter(x=>dayKey(x[date])===td),volume);
   const shift=[
     ['Пришло',arr && wood ? today(arr,'arrival_date',x=>sum(x.items||[],'volume_m3'))+today(wood,'arrival_date',x=>x.volume_m3) : null],
@@ -1423,7 +1465,7 @@ async function homeExtra() {
   const ev = [];
   (arr || []).forEach(x => ev.push({id: x.id, d: x.arrival_date, i: 'arrival', t: 'Приход леса', s: D.con[x.supplier_id] || 'Поставщик не указан', v: fmt(sum(x.items || [], 'volume_m3'), 2) + ' м³'}));
   (saw || []).forEach(x => ev.push({id: x.id, d: x.date, i: 'sawing', t: 'Распил', s: 'Сырья ' + fmt(sIn(x), 2) + ' м³', v: fmt(sOut(x), 2) + ' м³'}));
-  (sal || []).forEach(x => ev.push({id: x.id, d: x.created_at, i: 'cash', t: 'Продажа', s: D.con[x.contractor_id] || 'Клиент не указан', v: fmt(x.total_volume, 2) + ' м³'}));
+  (sal || []).forEach(x => ev.push({id: x.id, d: x.created_at, i: 'cash', t: 'Продажа', s: D.con[x.contractor_id] || 'Клиент не указан', v: fmt(x.total_volume, 3) + ' м³'}));
   (wood||[]).forEach(x=>ev.push({id:x.id,d:x.arrival_date,i:'box',t:'Приход дров',s:D.con[x.supplier_id]||'Поставщик не указан',v:fmt(x.volume_m3,2)+' м³'}));
   const last = ev.filter(e => dayKey(e.d)).sort((a, b) => (new Date(b.d) - new Date(a.d)) || (b.id - a.id)).slice(0, 8);
   $('#rcn').innerHTML=`<div class="sh"><h2>Последние операции</h2><button class="lnk" data-a="go" data-v="journal">Весь журнал →</button></div>${last.length ? last.map(e=>`<div class="event-row"><i>${ic(e.i)}</i><strong>${e.t}</strong><span class="event-detail">${esc(e.s)}</span><small class="event-kind">${e.i==='cash'?'Сбыт':e.i==='sawing'?'Производство':'Приёмка'}</small><b>${e.v}</b><time>${esc(when(e.d))}</time></div>`).join('') : '<p class="mut">Операций пока нет</p>'}`;
@@ -1481,18 +1523,18 @@ function jProduction(ops) {
     const inp = sum(x.logs || [], 'volume_m3'), out = sum(x.boards || [], 'volume_m3');
     return journalCard('sawing', x, `Распил №${x.batch_number}`, x.worker_name || 'Сотрудник не указан',
       `${fmt(out, 3)} м³`, `выход ${inp ? fmt(out / inp * 100, 0) : 0}%`,
-      [`Сырья ушло ${fmt(inp, 3)} м³`, ...(x.boards || []).map(b => `${b.height_mm}×${b.width_mm}, ${lenM(b.length_mm)}, ${b.species}${b.grade ? ', сорт ' + b.grade : ''}: ${fmt(b.count, 0)} шт`)]);
+      [`Сырья ушло ${fmt(inp, 3)} м³${sum(x.logs || [], 'count') ? ' · ' + fmt(sum(x.logs, 'count'), 0) + ' шт' : ''}`,
+        ...(x.boards || []).map(b => `${b.height_mm}×${b.width_mm}, ${lenM(b.length_mm)}, ${b.species}${b.grade ? ', сорт ' + b.grade : ''} · ${fmt(b.count, 0)} шт · ${fmt(b.volume_m3, 3)} м³`)]);
   }) : none('Распилов пока нет');
 }
 function jSales(sales) {
-  const nm = i => {
-    const b = i.height_mm ? i : D.boards.find(y => y.id === i.board_id);
-    if (!b) return i.position_number ? 'Позиция №' + i.position_number : 'Доски';
-    return [b.species, boardTitle(b), lenM(b.length_mm), b.grade && 'сорт ' + b.grade].filter(Boolean).join(' · ');
+  const nm = b => {
+    if (!b.height_mm) return b.position_number ? 'Позиция №' + b.position_number : 'Доски';
+    return [b.position_number && '№' + b.position_number, b.species, boardTitle(b), lenM(b.length_mm), b.grade && 'сорт ' + b.grade].filter(Boolean).join(' · ');
   };
-  return sales.length ? tots([['Продаж', sales.length], ['Объём, м³', fmt(sum(sales, 'total_volume'), 2)], ['Сумма, ₽', fmtR(sum(sales, 'total_price'))]]) + byDay(sales, x => x.created_at, x => journalCard('sale', x, `Продажа №${x.sale_number}`,
+  return sales.length ? tots([['Продаж', sales.length], ['Объём, м³', fmt(sum(sales, 'total_volume'), 3)], ['Сумма, ₽', fmtR(moneySum(sales, s => s.total_price))]]) + byDay(sales, x => x.created_at, x => journalCard('sale', x, `Продажа №${x.sale_number}`,
     [D.con[x.contractor_id] || 'Клиент не указан', x.truck_number && 'машина ' + x.truck_number, x.order_number && 'заказ №' + x.order_number].filter(Boolean).join(', '), `${fmt(x.total_price, 2)} ₽`, `${fmt(x.total_volume, 3)} м³`,
-    [...(x.items || []).map(i => `${nm(i)}: ${fmt(i.count, 0)} шт, ${fmt(i.volume_m3, 3)} м³`), ...(+x.delivery_price > 0 ? ['Доставка ' + fmt(x.delivery_price, 2) + ' ₽'] : []), ...(+x.extra_price > 0 ? ['Услуги ' + fmt(x.extra_price, 2) + ' ₽'] : [])])
+    [...(x.items || []).map(i => `${nm(i)}: ${fmt(i.count, 0)} шт, ${fmt(i.volume_m3, 3)} м³`), ...(x.firewood_items || []).map(i => `Дрова · ${FW_NAMES[i.kind] || i.kind}: ${fmt(i.volume_m3, 3)} м³ × ${fmt(i.price, 2)} ₽/м³`), ...(+x.delivery_price > 0 ? ['Доставка ' + fmt(x.delivery_price, 2) + ' ₽'] : []), ...(+x.extra_price > 0 ? ['Услуги ' + fmt(x.extra_price, 2) + ' ₽'] : [])])
   ) : none('Продаж пока нет');
 }
 function vJournal() {
@@ -1628,10 +1670,10 @@ let DEB;
 const boardGroupKey = x => JSON.stringify([x.species,x.height_mm,x.width_mm,x.length_mm,x.grade]);
 const logGroupKey = x => JSON.stringify([x.arrival_id, x.species, x.length_mm]);
 const logGroupTitle = x => `Партия №${x.batch_number} · ${x.species || 'Порода не указана'} · ${lenM(x.length_mm)}`;
-function groupLogs(items = D.logs) {
+function groupLogs(items = D.logs, keyFor = logGroupKey) {
   const groups = new Map();
   for (const item of items) {
-    const key = logGroupKey(item);
+    const key = keyFor(item);
     if (!groups.has(key)) groups.set(key, {...item, count: 0, volume_m3: 0, items: []});
     const group = groups.get(key);
     group.items.push(item);
@@ -1640,6 +1682,7 @@ function groupLogs(items = D.logs) {
   }
   return groups;
 }
+const sawingBatches = () => groupLogs(D.logs, x => String(x.arrival_id));
 function logDiameters(items) {
   const diameters = new Map();
   for (const item of items) {
@@ -1709,8 +1752,9 @@ function stockList() {
 
 /* ---------- заказы ---------- */
 async function vOrders(fetchNew = true) {
+  const epoch = orgEpoch;
   const v = $('#view');
-  if (fetchNew) { v.innerHTML = sk(4); const [o, , dbt] = await Promise.all([safe('/orders'), ensureCon(), canOrd() ? safe('/debts') : null, loadStock()]); if (S.cur !== 'orders') return; if (!o) { v.innerHTML = fail('Не удалось загрузить заказы', 'orders'); return; } D.orders = o; D.debts = dbt || []; }
+  if (fetchNew) { v.innerHTML = sk(4); const [o, , dbt] = await Promise.all([loadPages('/orders', 200), ensureCon(), canOrd() ? safe('/debts') : null, loadStock()]); if (epoch !== orgEpoch || S.cur !== 'orders') return; if (!o) { v.innerHTML = fail('Не удалось загрузить заказы', 'orders'); return; } D.orders = o; D.debts = dbt || []; }
   const c = {all: D.orders.length, open: D.orders.filter(isOpen).length, done: D.orders.filter(o => !isOpen(o)).length, debt: new Set(D.debts.map(d => d.contractor_id)).size};
   v.innerHTML = `<div class="filterbar"><div class="srch">${ic('search')}<input id="oq" placeholder="Поиск по №, клиенту" aria-label="Поиск" value="${esc(S.oq)}"></div>
     <div class="utabs">${[['all', 'Все'], ['open', 'Активные'], ['done', 'Завершённые'], ['debt', 'Долги']].map(([k, l]) => `<button class="utab ${S.of === k ? 'on' : ''}" data-a="of" data-v="${k}">${l} <span class="tab-count">${c[k]}</span></button>`).join('')}</div>
@@ -1720,21 +1764,21 @@ async function vOrders(fetchNew = true) {
 function debtList() {
   const q = S.oq.trim().toLowerCase().replace(/^№\s*(?=\d)/, ''), by = {};
   D.debts.forEach(d => { (by[d.contractor_id] = by[d.contractor_id] || []).push(d); });
-  const rows = Object.entries(by).map(([id, a]) => ({id, name: D.con[id] || 'Клиент не указан', n: a.length, due: tot(a, x => x.due)}))
+  const rows = Object.entries(by).map(([id, a]) => ({id, name: D.con[id] || 'Клиент не указан', n: a.length, due: moneySum(a, x => x.due)}))
     .filter(r => !q || r.name.toLowerCase().includes(q) || by[r.id].some(d => String(onum(d)).includes(q))).sort((a, b) => b.due - a.due);
-  $('#osum').innerHTML = rows.length ? tots([['Должников', fmt(rows.length, 0)], ['Заказов', fmt(tot(rows,r=>r.n),0)], ['Долг, ₽', fmtR(tot(rows, r => r.due))]]) : '';
-  $('#ol').innerHTML = rows.length ? rows.map(r => li(esc(r.name), `${r.n} ${pl(r.n, ['заказ', 'заказа', 'заказов'])}`, `${fmt(r.due, 0)} ₽`, '', {a: 'debtc', d: r.id})).join('') : none('Долгов нет', 'Все завершённые заказы оплачены');
+  $('#osum').innerHTML = rows.length ? tots([['Должников', fmt(rows.length, 0)], ['Заказов', fmt(tot(rows,r=>r.n),0)], ['Долг, ₽', fmtR(moneySum(rows, r => r.due))]]) : '';
+  $('#ol').innerHTML = rows.length ? rows.map(r => li(esc(r.name), `${r.n} ${pl(r.n, ['заказ', 'заказа', 'заказов'])}`, `${fmt(r.due, 2)} ₽`, '', {a: 'debtc', d: r.id})).join('') : none('Долгов нет', 'Все завершённые заказы оплачены');
 }
 function orderList() {
   if(S.of==='debt'){ $('#donefilters').innerHTML='';debtList();return; }
   $('#donefilters').innerHTML=S.of==='done'?`<div class="chips">${[['all','Все завершённые'],['due','С долгом'],['paid','Оплаченные']].map(([k,l])=>`<button class="chip ${(S.donefilter||'all')===k?'on':''}" data-a="donefilter" data-v="${k}">${l}</button>`).join('')}</div>`:'';
   const q=S.oq.trim().toLowerCase().replace(/^№\s*(?=\d)/, '');
-  const l=D.orders.filter(o=>(S.of==='all'||(S.of==='open')===isOpen(o))&&(!q||`${onum(o)} ${D.con[o.contractor_id]||''}`.toLowerCase().includes(q))&&(S.of!=='done'||!S.donefilter||S.donefilter==='all'||(S.donefilter==='due'?o.status==='completed'&&oDue(o)>.005:o.status==='completed'&&oDue(o)<=.005))).sort((a,b)=>(new Date(b.created_at)-new Date(a.created_at))||b.id-a.id);
-  $('#osum').innerHTML=tots([['Заказов',l.length],['Активных',l.filter(isOpen).length],['Сумма, ₽',fmtR(tot(l,osum))]]);
-  const section=(title,rows)=>rows.length?grp(title,fmtR(tot(rows,osum))+' ₽',rows.map(oRow).join('')):'';
+  const l=D.orders.filter(o=>(S.of==='all'||(S.of==='open')===isOpen(o))&&(!q||`${onum(o)} ${D.con[o.contractor_id]||''}`.toLowerCase().includes(q))&&(S.of!=='done'||!S.donefilter||S.donefilter==='all'||(S.donefilter==='due'?o.status==='completed'&&oDue(o)>0:o.status==='completed'&&oDue(o)===0))).sort((a,b)=>(new Date(b.created_at)-new Date(a.created_at))||b.id-a.id);
+  $('#osum').innerHTML=tots([['Заказов',l.length],['Активных',l.filter(isOpen).length],['Сумма, ₽',fmtR(moneySum(l,osum))]]);
+  const section=(title,rows)=>rows.length?grp(title,fmtR(moneySum(rows,osum))+' ₽',rows.map(oRow).join('')):'';
   const months=rows=>{const g=new Map();rows.forEach(o=>{const key=dayKey(o.created_at).slice(0,7);if(!g.has(key))g.set(key,[]);g.get(key).push(o);});return [...g].map(([k,a])=>section(k?new Date(k+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'}):'Без даты',a)).join('');};
   $('#ol').innerHTML=!l.length?none('Заказов нет'):S.of==='all'?
-    section('В работе / Активные',l.filter(isOpen))+section('Неоплаченные (с долгом)',l.filter(o=>o.status==='completed'&&oDue(o)>.005))+ (l.some(o=>o.status==='completed'&&oDue(o)<=.005)?'<h2 class="grp">Архив (завершённые и оплаченные)</h2>'+months(l.filter(o=>o.status==='completed'&&oDue(o)<=.005)):'')+section('Отменённые',l.filter(o=>o.status==='canceled')):
+    section('В работе / Активные',l.filter(isOpen))+section('Неоплаченные (с долгом)',l.filter(o=>o.status==='completed'&&oDue(o)>0))+ (l.some(o=>o.status==='completed'&&oDue(o)===0)?'<h2 class="grp">Архив (завершённые и оплаченные)</h2>'+months(l.filter(o=>o.status==='completed'&&oDue(o)===0)):'')+section('Отменённые',l.filter(o=>o.status==='canceled')):
     S.of==='done'?months(l):l.map(oRow).join('');
 }
 async function doComplete(id, btn) {
@@ -1744,6 +1788,7 @@ async function doComplete(id, btn) {
   show(S.cur);
 }
 function pdfSheet(id) {
+  if (D.orders.some(o => o.id == id && o.status === 'canceled')) return toast('Заказ отменён. Накладная недоступна.', 'err');
   const row = (a, e, t, d) => `<button class="srow glass rip" data-a="${a}" data-v="${esc(id)}"><span class="e">${ic(e)}</span><span><b>${t}</b><small>${d}</small></span>${ic('chev')}</button>`;
   sheet(`<h3>Накладная №${esc(orderNumberFor(id))}</h3><p class="mut" style="margin-bottom:24px">Как получить файл?</p>
     ${inTg ? (CFG.pdf_send
@@ -1753,6 +1798,7 @@ function pdfSheet(id) {
     ${row('pdfview', 'eye', 'Открыть', 'Просмотр в браузере')}`);
 }
 async function pdfDo(kind, id, btn) {
+  if (D.orders.some(o => o.id == id && o.status === 'canceled')) return toast('Заказ отменён. Накладная недоступна.', 'err');
   btn.disabled = true;
   try {
     if (kind === 'send') {
@@ -1806,7 +1852,7 @@ async function loadStats() {
       row('Получено чурбаков',d.firewood_round_produced_volume)+row('Списано сырья в переработку',d.firewood_raw_consumed_volume);
     const balances=stock ? row('Сырьё для дров',stock.raw_m3)+row('Колотые',stock.split_m3)+row('Чурбаки',stock.round_m3) :
       '<p class="mut">Не удалось загрузить данные по дровам.</p>';
-    box.innerHTML=`<section class="rev"><p class="lbl">Выручка за период</p><div class="big">${fmt(R,0)} ₽</div><div class="rv-d">${pd ? dchip(R,PR)+'<span class="mut">Было '+fmt(PR,0)+' ₽</span>' : '<span class="mut">Прошлый период недоступен</span>'}</div></section>
+    box.innerHTML=`<section class="rev"><p class="lbl">Выручка за период</p><div class="big">${fmt(R,2)} ₽</div><div class="rv-d">${pd ? dchip(R,PR)+'<span class="mut">Было '+fmt(PR,2)+' ₽</span>' : '<span class="mut">Прошлый период недоступен</span>'}</div></section>
     ${tots([['Продано, м³',fmt(V,2)],['Пришло сырья, м³',fmt(A,2)],['Распилено, м³',fmt(W,2)]])}
     <section class="workspace-card stats-production"><h2>Приход, распил и продажи</h2>
     ${cmpRow('Пришло сырья',A,PA,mx)}${cmpRow('Распилено',W,PW,mx)}${cmpRow('Продано',V,PV,mx)}
@@ -2208,8 +2254,8 @@ const SRC = {
   con: () => Object.entries(D.con),
   sup: () => conOpts('is_supplier'), car: () => conOpts('is_carrier'), cli: () => conOpts('is_client'),
   boards: () => D.boards.map(b => [b.id, `№${b.position_number} · ${boardLabel(b)} · ${b.count} шт`]),
-  logs: () => [...groupLogs()].filter(([, g]) => g.volume_m3 > 0).map(([key, g]) => [key,
-    `${logGroupTitle(g)} (остаток ${fmt(g.volume_m3, 2)} м³ · ${fmt(g.count, 0)} шт · ${diameterRange(logDiameters(g.items))})`])
+  logs: () => [...sawingBatches()].filter(([, g]) => g.volume_m3 > 0).map(([key, g]) => [key,
+    `Партия №${g.batch_number} · ${[...new Set(g.items.map(x => x.species))].join(', ')} · ${diameterRange(logDiameters(g.items))} · ${fmt(g.volume_m3, 3)} м³`])
 };
 const pwBytes = x => new TextEncoder().encode(x || '').length;
 const FW_NAMES = {split: 'Колотые', round: 'Чурбаки (пиленые)'};
@@ -2238,17 +2284,27 @@ const GOST_LOG_VOLUMES = {
 };
 const positiveInt = n => Number.isInteger(n) && n > 0 && n <= 2147483647;
 const rounded = (n, scale) => Math.round(n * scale) / scale;
+const gostLengths = Object.keys(GOST_LOG_VOLUMES).map(Number);
 function logVolume(length, diameter) {
   const exact = GOST_LOG_VOLUMES[length]?.[(diameter - 120) / 20];
   if (exact != null) return {volume: exact, exact: true};
   if (!positiveInt(length) || !positiveInt(diameter)) return {volume: 0};
-  const referenceLength = [3000,4000,4500,5000,6000].reduce((a,b) => Math.abs(b-length) < Math.abs(a-length) ? b : a);
-  const index = Math.max(0, Math.min(20, Math.round((diameter - 120) / 20)));
-  const referenceVolume = GOST_LOG_VOLUMES[referenceLength][index];
-  // Подбираем сбег (мм/м), чтобы формула по срединному сечению совпала с ближайшим табличным объёмом.
-  const middleDiameter = 2000 * Math.sqrt(referenceVolume / (Math.PI * (referenceLength / 1000)));
-  const taper = Math.max(0, 2 * (middleDiameter - (120 + index * 20)) / (referenceLength / 1000));
-  const middle = diameter + taper * (length / 1000) / 2;
+  // Сбег в мм/м интерполируем сначала между диаметрами, затем между длинами.
+  const L = Math.max(gostLengths[0], Math.min(length, gostLengths.at(-1)));
+  const hi = gostLengths.findIndex(n => n >= L), lo = Math.max(0, hi - 1);
+  const d = Math.max(0, Math.min(20, (diameter - 120) / 20));
+  const taperAt = mm => {
+    const m = mm / 1000;
+    const taper = i => 2 * (2000 * Math.sqrt(GOST_LOG_VOLUMES[mm][i] / (Math.PI * m)) - (120 + i * 20)) / m;
+    const a = Math.floor(d);
+    return taper(a) * (1 - (d - a)) + taper(Math.ceil(d)) * (d - a);
+  };
+  const a = gostLengths[lo], b = gostLengths[hi];
+  const t = a === b ? 0 : (L - a) / (b - a);
+  const taper = taperAt(a) * (1 - t) + taperAt(b) * t;
+  // За верхней границей сохраняем поправку диаметра: экстраполяция сбега
+  // на произвольную длину могла бы обратить порядок соседних диаметров.
+  const middle = diameter + taper * Math.min(length, L) / 2000;
   return {volume: Math.PI * (middle / 2000) ** 2 * (length / 1000), exact: false};
 }
 
@@ -2277,69 +2333,115 @@ const FORM_ROWS = {
     {k: 'len', l: 'Длина, мм', t: 'num', v: 6000, s: 100, half: 1},
     {k: 'cnt', l: 'Количество, шт', t: 'num', v: 10, s: 1, half: 1},
     {k: 'grade', l: 'Сорт', t: 'sel', o: [['1', '1 сорт'], ['2', '2 сорт'], ['3', '3 сорт']], half: 1},
-    {k: 'vol', l: 'Объём, м³', t: 'num', v: 0, s: .1, half: 1}
+    {k: 'vol', l: 'Объём, м³', t: 'num', readonly: true, half: 1}
   ]}
 };
 FORM_ROWS.receiptboard = {title: 'Готовая доска', fields: [
   {k: 'species', l: 'Порода', t: 'txt', c: SP, v: 'Сосна', m: 1},
-  ...FORM_ROWS.sawnboard.fields.map(f => f.k === 'vol' ? {...f, readonly: true} : f)
+  ...FORM_ROWS.sawnboard.fields
 ]};
 const ARRIVAL_ROWS = {log: '+ Ещё диаметр/порода в машине'};
 const ORDER_ROWS = {board: '+ Добавить ещё доску', firewood: '+ Добавить дрова'};
 const SAWING_ROWS = {sawnboard: '+ Ещё размер доски'};
-function sawingLogs(items, volume) {
-  let remaining = Math.round(volume * 1000);
-  const logs = [];
-  for (const item of [...items].sort((a, b) => a.id - b.id)) {
-    const amount = Math.min(remaining, Math.round(item.volume_m3 * 1000));
-    if (amount <= 0) continue;
-    logs.push({log_id: +item.id, volume_m3: amount / 1000});
-    remaining -= amount;
-    if (remaining === 0) break;
+function sawingLogs(batch) {
+  const items = new Map((batch?.items || []).map(x => [String(x.id), x]));
+  const logs = [], lines = [], species = new Set();
+  let total = 0, error = '';
+  for (const row of $$('#sawing-stock [data-log-id]')) {
+    const item = items.get(row.dataset.logId);
+    if (!item) { error = 'Выберите партию сырья заново'; continue; }
+    const pieces = fe('logCount', row), volume = fe('logVolume', row);
+    const count = Number(pieces.value.trim()), left = Math.round(item.volume_m3 * 1000);
+    const full = count === item.count && count > 0;
+    if (full) volume.value = item.volume_m3.toFixed(3);
+    else if (volume.readOnly) volume.value = '';
+    volume.readOnly = full;
+    const manual = volume.value.trim().replace(',', '.');
+    const auto = positiveInt(count) && count <= item.count ?
+      Number((BigInt(left) * BigInt(count) + BigInt(Math.floor(item.count / 2))) / BigInt(item.count)) : 0;
+    volume.placeholder = auto ? fmt(auto / 1000, 3) : 'Авто';
+    const litres = manual ? Math.round(Number(manual) * 1000) : auto;
+    const selected = count !== 0 || manual !== '';
+    row.classList.toggle('selected', selected);
+    let issue = '';
+    if (selected) {
+      if (!/^\d*$/.test(pieces.value.trim()) || count > item.count) issue = `Укажите целое число от 0 до ${item.count} шт`;
+      else if (manual && !/^(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/.test(manual)) issue = 'Укажите объём с точностью до 0,001 м³';
+      else if (litres < 1 || litres > left) issue = `Укажите объём от 0,001 до ${fmt(item.volume_m3, 3)} м³`;
+      else if (count && !full && litres === left) issue = 'Для части брёвен укажите объём меньше остатка';
+      else {
+        const used = litres === left ? item.count : count;
+        species.add(item.species);
+        logs.push({log_id: item.id, count: used, ...(manual ? {volume_m3: litres / 1000} : {})});
+        lines.push(`№${item.position_number} · ${item.species} Ø${item.diameter_mm} × ${lenM(item.length_mm)} · ${used ? used + ' шт' : 'часть'} · ${fmt(litres / 1000, 3)} м³`);
+        total += litres;
+      }
+    }
+    const hint = $('.form-error', row);
+    hint.hidden = !issue;
+    hint.textContent = issue;
+    if (issue) error ||= `Ø${item.diameter_mm} · ${issue}`;
   }
-  return logs;
+  return {logs, lines, error, volume: total / 1000, species: species.size === 1 ? [...species][0] : ''};
+}
+// Как на сервере, каждая следующая строка получает долю оставшегося объёма.
+function takeBoardLitres(count, litres, take) {
+  if (!positiveInt(count) || !positiveInt(take) || take > count || !(litres > 0)) return 0;
+  const n = BigInt(count);
+  const used = Number((BigInt(litres) * BigInt(take) + n / 2n) / n);
+  return take < count && used >= litres ? 0 : used;
 }
 function orderDraft(v) {
   const boards = new Map(D.boards.map(b => [String(b.id), b]));
   const requested = new Map();
-  let volume = 0, total = rounded(v.delivery, 100) + rounded(v.extra, 100), error = '';
+  let volume = 0, total = 0n, error = '';
   if (hasInvalidPDFText(v.notes) || hasInvalidPDFText(D.con[v.con])) error = PDF_TEXT_ERROR;
+  for (const fee of [v.delivery, v.extra]) {
+    const value = cents(fee);
+    if (!(value <= maxCents)) error ||= 'Укажите неотрицательную стоимость доставки и услуг с точностью до копейки';
+    else total += BigInt(value);
+  }
   for (const row of v.rows) {
-    if (!Number.isFinite(row.price) || row.price < 0) error ||= 'Укажите неотрицательную цену каждой позиции';
-    let lineVolume = 0, key, label, available, amount, unit;
+    const price = cents(row.price);
+    if (!(price <= maxCents)) { error ||= 'Укажите цену от 0 до 9 999 999 999,99 ₽ с точностью до копейки'; continue; }
+    let litres;
     if (row.type === 'board') {
-      const board = boards.get(row.board);
-      if (!board) { error ||= 'Выберите доску со склада'; continue; }
-      if (hasInvalidPDFText(board.species) || hasInvalidPDFText(board.grade)) error = PDF_TEXT_ERROR;
+      const b = boards.get(String(row.board));
+      if (!b) { error ||= 'Выберите доску со склада'; continue; }
+      if (hasInvalidPDFText(b.species) || hasInvalidPDFText(b.grade)) error = PDF_TEXT_ERROR;
       if (!positiveInt(row.cnt)) { error ||= 'Укажите целое количество досок больше нуля'; continue; }
-      key = 'board:' + row.board;
-      label = `№${board.position_number} · ${boardLabel(board)}`;
-      available = board.count;
-      amount = row.cnt;
-      unit = 'шт';
-      lineVolume = available > 0 ? rounded(board.volume_m3 / available * amount, 1000) : 0;
+      const key = 'board:' + b.id;
+      const stock = requested.get(key) || {label: `№${b.position_number} · ${boardLabel(b)}`, available: b.count,
+        amount: 0, unit: 'шт', left: fixedUnits(b.volume_m3, 3)};
+      const count = b.count - stock.amount;
+      stock.amount += row.cnt;
+      stock.short = stock.amount > b.count;
+      requested.set(key, stock);
+      if (stock.short) continue;
+      litres = takeBoardLitres(count, stock.left, row.cnt);
+      if (!litres) { error ||= `${stock.label} — объём списания или остатка равен нулю. Проверьте склад или объедините строки.`; continue; }
+      stock.left -= litres;
     } else {
-      if (!(row.vol >= .001 && row.vol <= 100000) || rounded(row.vol, 1000) !== row.vol) {
-        error ||= 'Объём дров: от 0,001 до 100 000 м³, до трёх знаков после запятой';
+      litres = fixedUnits(row.vol, 3);
+      if (!(litres >= 1 && litres <= 100000000)) {
+        error ||= 'Объём дров от 0,001 до 100 000 м³, до трёх знаков после запятой';
         continue;
       }
       if (row.price > 100000000) error ||= 'Цена дров не может превышать 100 000 000 ₽ за м³';
-      key = row.kind;
-      label = FW_NAMES[row.kind];
-      available = D.fw[key + '_m3'] || 0;
-      amount = row.vol;
-      unit = 'м³';
-      lineVolume = row.vol;
+      const available = D.fw[row.kind + '_m3'] || 0;
+      const needed = (requested.get(row.kind)?.litres || 0) + litres;
+      requested.set(row.kind, {label: FW_NAMES[row.kind], available, unit: 'м³', litres: needed,
+        amount: needed / 1000, short: needed > fixedUnits(available, 3)});
     }
-    const needed = rounded((requested.get(key)?.amount || 0) + amount, 1000);
-    requested.set(key, {label, available, unit, amount: needed, short: needed > available + 1e-9});
-    volume += lineVolume;
-    total += rounded(lineVolume * rounded(row.price, 100), 100);
+    volume += litres;
+    total += lineCents(price, litres);
   }
   const stock = [...requested.values()];
   const shortage = stock.find(s => s.short);
   if (shortage) error ||= `Не хватает на складе: ${shortage.label}`;
-  return {volume, total, stock, error};
+  if (volume > 999999999999) error ||= 'Объём заказа не может превышать 999 999 999,999 м³';
+  if (total > BigInt(maxCents)) error ||= 'Сумма заказа не может превышать 9 999 999 999,99 ₽';
+  return {volume: volume / 1000, total: error ? NaN : Number(total) / 100, stock, error};
 }
 const orderSummary = draft => `${fmt(draft.volume, 3)} м³ · ${Number.isFinite(draft.total) ? fmt(draft.total, 2) + ' ₽' : '—'}`;
 const FORMS = {
@@ -2371,7 +2473,7 @@ const FORMS = {
     sum: v => `Машина ${v.truck} · ${fmt(sum(v.rows, 'cnt'), 0)} шт · ${fmt(sum(v.rows, 'vol'), 3)} м³\n` +
       v.rows.map(r => `${r.species} Ø${r.dia} × ${r.len} мм: ${r.cnt} шт, ${fmt(r.vol, 3)} м³`).join('\n'),
     mem: ['supplier', 'carrier', 'truck'],
-    body: v => ({supplier_id: +v.supplier, carrier_id: +v.carrier, truck_number: v.truck, arrival_date: ymd(new Date()),
+    body: v => ({supplier_id: +v.supplier, carrier_id: +v.carrier, truck_number: v.truck, arrival_date: businessToday(),
       items: v.rows.map(r => ({species: r.species, length_mm: r.len, diameter_mm: r.dia, count: r.cnt, volume_m3: rounded(r.vol,1000)}))})
   },
   fwarr: {
@@ -2382,7 +2484,7 @@ const FORMS = {
     req: v => !Object.keys(D.con).length ? 'Не загружен список поставщиков и перевозчиков' : !v.supplier || !v.carrier ? 'Выберите поставщика и перевозчика' : !v.truck ? 'Укажите номер машины' : !(v.vol > 0) ? 'Укажите объём' : null,
     sum: v => `Дрова (берёза): ${fmt(v.vol, 3)} м³, машина ${v.truck}`,
     mem: ['supplier', 'carrier', 'truck'],
-    body: v => ({supplier_id: +v.supplier, carrier_id: +v.carrier, truck_number: v.truck, arrival_date: ymd(new Date()), volume_m3: v.vol})
+    body: v => ({supplier_id: +v.supplier, carrier_id: +v.carrier, truck_number: v.truck, arrival_date: businessToday(), volume_m3: v.vol})
   },
   receipt: {
     t: 'Внести доски', e: 'box', ok: 'Внести на склад', path: '/board-receipts', done: 'Доски внесены на склад',
@@ -2409,7 +2511,7 @@ const FORMS = {
   },
   sawing: {
     t: 'Распиловка', e: 'sawing', ok: 'Сохранить распиловку', path: '/sawing', done: 'Распиловка сохранена', after: 'home', need: ['logs'], rows: SAWING_ROWS,
-    f: [{k: 'log', l: 'Сырьё (партия прихода)', t: 'sel', src: 'logs'}, {k: 'lvol', l: 'Объём сырья в распил, м³', t: 'num', v: 0, s: .1},
+    f: [{k: 'log', l: 'Сырьё (партия прихода)', t: 'sel', src: 'logs'}, {k: 'lvol', l: 'Всего в распил, м³', t: 'num', readonly: true},
       {k: 'species', l: 'Порода', t: 'txt', c: SP, v: 'Сосна', m: 1, h: 'Полученная продукция'}],
     pv: v => {
       const volume = sum(v.rows, 'vol');
@@ -2417,10 +2519,9 @@ const FORMS = {
         <div class="pvr"><span class="hint">Выход из сырья</span><b>${v.lvol > 0 ? fmt(volume / v.lvol * 100, 0) : 0}%</b></div>`;
     },
     req: v => {
-      const group = groupLogs().get(v.log);
-      if (!group) return 'Выберите партию сырья';
-      if (!(v.lvol >= .001) || rounded(v.lvol, 1000) !== v.lvol) return 'Укажите объём сырья от 0,001 м³ с точностью до трёх знаков';
-      if (v.lvol > rounded(group.volume_m3, 1000)) return `В партии осталось ${fmt(group.volume_m3, 3)} м³`;
+      if (!v.log) return 'Выберите партию сырья';
+      if (v.raw.error) return v.raw.error;
+      if (!v.raw.logs.length) return 'Укажите штуки или объём у нужного диаметра';
       if (!v.species || v.species.length > 64) return 'Укажите породу досок до 64 символов';
       if (!v.rows.length) return 'Добавьте полученные доски';
       for (const [i, row] of v.rows.entries()) {
@@ -2430,11 +2531,12 @@ const FORMS = {
       if (rounded(sum(v.rows, 'vol'), 1000) > v.lvol) return 'Объём досок превышает объём сырья';
       return null;
     },
-    sum: v => `${v.species} · ${fmt(sum(v.rows, 'cnt'), 0)} шт · ${fmt(sum(v.rows, 'vol'), 3)} м³ из ${fmt(v.lvol, 3)} м³ сырья\n` +
-      v.rows.map(r => `${r.th}×${r.wd}×${r.len} мм · ${r.cnt} шт · ${fmt(r.vol, 3)} м³`).join('\n'),
+    sum: v => `В распил · ${fmt(v.lvol, 3)} м³\n${v.raw.lines.join('\n')}\n\n` +
+      `${v.species} · ${fmt(sum(v.rows, 'cnt'), 0)} шт · ${fmt(sum(v.rows, 'vol'), 3)} м³\n` +
+      v.rows.map(r => `${r.th}×${r.wd}×${r.len} мм · ${r.cnt} шт · ${fmt(r.vol, 3)} м³`).join('\n'),
     mem: ['species'],
-    body: v => ({date: ymd(new Date()), logs: sawingLogs(groupLogs().get(v.log).items, v.lvol),
-      boards: v.rows.map(r => ({species: v.species, grade: r.grade, height_mm: r.th, width_mm: r.wd, length_mm: r.len, count: r.cnt, volume_m3: r.vol}))})
+    body: v => ({date: businessToday(), logs: v.raw.logs,
+      boards: v.rows.map(r => ({species: v.species, grade: r.grade, height_mm: r.th, width_mm: r.wd, length_mm: r.len, count: r.cnt}))})
   },
   order: {
     t: 'Новый заказ', e: 'order', ok: 'Создать заказ', path: '/orders', done: 'Заказ создан', after: 'orders', need: ['con', 'boards'], rows: ORDER_ROWS,
@@ -2448,18 +2550,17 @@ const FORMS = {
         ${draft.error ? `<p class="form-error">${esc(draft.error)}</p>` : ''}`;
     },
     req: v => !v.con ? 'Выберите клиента' : !v.rows.length ? 'Добавьте позиции заказа' :
-      [v.delivery, v.extra].some(x => !Number.isFinite(x) || x < 0) ? 'Укажите неотрицательную стоимость доставки и дополнительных услуг' :
       v.notes.length > 1000 ? 'Примечание: до 1000 символов' : orderDraft(v).error,
     sum: v => `${D.con[v.con]} · позиций: ${v.rows.length} · ${orderSummary(orderDraft(v))}`,
     mem: ['con'],
-    body: v => ({contractor_id: +v.con, notes: v.notes, delivery_price: rounded(v.delivery,100), extra_price: rounded(v.extra,100),
-      items: v.rows.filter(r => r.type === 'board').map(r => ({board_id: +r.board, count: r.cnt, price: rounded(r.price,100)})),
-      firewood_items: v.rows.filter(r => r.type === 'firewood').map(r => ({kind: r.kind, volume_m3: r.vol, price: rounded(r.price,100)}))})
+    body: v => ({contractor_id: +v.con, notes: v.notes, delivery_price: v.delivery, extra_price: v.extra,
+      items: v.rows.filter(r => r.type === 'board').map(r => ({board_id: +r.board, count: r.cnt, price: r.price})),
+      firewood_items: v.rows.filter(r => r.type === 'firewood').map(r => ({kind: r.kind, volume_m3: r.vol, price: r.price}))})
   }
 };
 FORMS.fwproc = {
  t:'Напилили / Накололи',e:'sawing',ok:'Записать переработку',path:'/firewood/processing',done:'Переработка записана',after:'stock',need:[],mem:[],
- f:[{k:'kind',l:'Готовые дрова',t:'sel',o:Object.entries(FW_NAMES)},{k:'vol',l:'Получено готовых дров, м³',t:'num',v:3,s:.1},{k:'performer',l:'Кто делал',t:'txt'},{k:'date',l:'Дата (ГГГГ-ММ-ДД)',t:'txt',v:ymd(new Date())},{k:'comment',l:'Комментарий',t:'txt'}],
+ f:[{k:'kind',l:'Готовые дрова',t:'sel',o:Object.entries(FW_NAMES)},{k:'vol',l:'Получено готовых дров, м³',t:'num',v:3,s:.1},{k:'performer',l:'Кто делал',t:'txt'},{k:'date',l:'Дата (ГГГГ-ММ-ДД)',t:'txt',v:businessToday()},{k:'comment',l:'Комментарий',t:'txt'}],
  req:v=>!(v.vol>0)?'Укажите объём':!v.performer?'Укажите исполнителя':null,
  sum:v=>`${FW_NAMES[v.kind]}: ${fmt(v.vol,3)} м³; ${v.performer}, ${v.date}`,
  body:v=>({kind:v.kind,volume_m3:v.vol,performer:v.performer,date:v.date,comment:v.comment})
@@ -2480,10 +2581,10 @@ const fe = (k, scope = document) => $(`input[data-k="${k}"],select[data-k="${k}"
 const fval = (f, x) => (f.m && MEM[f.k] != null) ? MEM[f.k] : (x ?? f.v ?? '');
 function fld(f, id = '') {
   let c;
-  if (FK === 'receipt' && !id) id = 'receipt-' + f.k;
+  if ((FK === 'receipt' || FK === 'sawing') && !id) id = FK + '-' + f.k;
   if (Object.hasOwn(CONTRACTOR_TYPES, f.src) && !id) id = 'form-' + f.k;
   const attr = id ? ` id="${id}"` : '';
-  if (f.t === 'date') c = `<input${attr} type="date" data-k="${f.k}" min="2000-01-01" max="2100-12-31" value="${ymd(new Date())}">`;
+  if (f.t === 'date') c = `<input${attr} type="date" data-k="${f.k}" min="2000-01-01" max="2100-12-31" value="${businessToday()}">`;
   else if (f.readonly) c = `<input${attr} data-k="${f.k}" readonly>`;
   else if (f.t === 'sel') c = `<div class="sel"><select${attr} data-k="${f.k}">${(f.o || []).map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
   else if (f.t === 'num') c = `<div class="num"><button type="button" class="rip" data-a="st" data-k="${f.k}" data-v="-1" aria-label="Меньше">${ic('minus')}</button><input${attr} data-k="${f.k}" inputmode="decimal" value="${esc(fval(f))}"><button type="button" class="rip" data-a="st" data-k="${f.k}" data-v="1" aria-label="Больше">${ic('plus')}</button></div>`;
@@ -2500,12 +2601,22 @@ function readFields(fields, scope = document, strict = false) {
     const el = fe(f.k, scope);
     if (!el) continue;
     const value = el.value.trim();
-    v[f.k] = f.t === 'num' ? (strict ? Number(value.replace(',', '.')) : num(value)) : value;
+    if (FK === 'order' && f.t === 'num' && f.k !== 'cnt') {
+      const digits = f.k === 'vol' ? 3 : 2;
+      const optional = f.k === 'delivery' || f.k === 'extra';
+      v[f.k] = optional && !value ? 0 : fixedUnits(value, digits) / 10 ** digits;
+    } else v[f.k] = f.t === 'num' ? (strict ? Number(value.replace(',', '.')) : num(value)) : value;
   }
   return v;
 }
 function vals() {
   const F = FORMS[FK], v = readFields(F.f, document, !!F.rows);
+  if (FK === 'sawing') {
+    v.raw = sawingLogs(sawingBatches().get(v.log));
+    v.lvol = v.raw.volume;
+    fe('lvol').value = v.lvol.toFixed(3);
+    if (v.raw.logs.length && !fe('species').dataset.manual) fe('species').value = v.species = v.raw.species;
+  }
   if (F.rows) v.rows = $$('[data-form-row]').map(row => {
     const type = row.dataset.formRow;
     return {type, ...readFields(FORM_ROWS[type].fields, row, true)};
@@ -2586,8 +2697,8 @@ function updateLogRow(row, field) {
 }
 function updateSawnBoard(row) {
   const {th, wd, len, cnt} = readFields(FORM_ROWS.sawnboard.fields, row, true);
-  const mm3 = [th, wd, len, cnt].every(positiveInt) ? th * wd * len * cnt : 0;
-  fe('vol', row).value = (row.dataset.formRow === 'receiptboard' ? Math.round(mm3 / 1e6) / 1000 : mm3 / 1e9).toFixed(3);
+  const mm3 = [th, wd, len, cnt].every(positiveInt) ? BigInt(th) * BigInt(wd) * BigInt(len) * BigInt(cnt) : 0n;
+  fe('vol', row).value = (Number((mm3 + 500000n) / 1000000n) / 1000).toFixed(3);
 }
 function addFormRow(type, boardId) {
   const list = $('#form-rows'), {title, fields} = FORM_ROWS[type];
@@ -2625,6 +2736,7 @@ function addFormRow(type, boardId) {
 }
 function rowFormChanged(el, row = el.closest('[data-form-row]')) {
   const type = row?.dataset.formRow, key = el.dataset.k;
+  if (FK === 'sawing' && key === 'species') fe('species').dataset.manual = 'true';
   if (type === 'log') updateLogRow(row, key);
   if ((type === 'sawnboard' || type === 'receiptboard') && ['size', 'th', 'wd', 'len', 'cnt'].includes(key)) updateSawnBoard(row);
   calcForm(!row && el.dataset.k === FORMS[FK].auto);
@@ -2675,28 +2787,39 @@ async function vForm(kind, p = {}) {
     }catch(e){ if (e === staleRequest) return;toast(e.message,'err');$('#ok').disabled=true;return;}
   }
   if (kind === 'sawing') {
-    fe('lvol', target).setAttribute('aria-describedby', 'sawing-stock');
-    fe('lvol', target).closest('.fld').insertAdjacentHTML('beforeend', '<p class="hint" id="sawing-stock"></p>');
-    syncLog();
+    fe('lvol', target).closest('.fld').insertAdjacentHTML('beforebegin', '<div id="sawing-stock"></div>');
+    syncLog(p);
   }
   calcForm();
 }
 function preferredLogGroup(p) {
-  if (p.batch != null) return String(p.batch);
+  if (p.batch != null) return String(groupLogs().get(p.batch)?.arrival_id ?? '');
   const logId = p.log_id ?? p.log;
-  const arrivalId = p.arrival_id ?? p.arrival;
-  if (logId == null && arrivalId == null) return null;
-  const log = logId != null ? D.logs.find(x => String(x.id) === String(logId)) :
-    D.logs.filter(x => String(x.arrival_id) === String(arrivalId) && +x.volume_m3 > 0).reduce((first, x) =>
-      !first || +x.id < +first.id ? x : first, null);
-  return log ? logGroupKey(log) : '';
+  if (logId != null) return String(D.logs.find(x => String(x.id) === String(logId))?.arrival_id ?? '');
+  const arrival = p.arrival_id ?? p.arrival;
+  return arrival == null ? null : String(arrival);
 }
-function syncLog() {
-  const select = fe('log'), group = groupLogs().get(select.value);
+function syncLog(p = {}) {
+  const select = fe('log'), group = sawingBatches().get(select.value), stock = $('#sawing-stock');
   select.title = select.selectedOptions[0]?.text || '';
-  fe('lvol').value = (group?.volume_m3 || 0).toFixed(3);
-  if (group?.species) fe('species').value = group.species;
-  $('#sawing-stock').textContent = group ? `В партии ${fmt(group.volume_m3, 3)} м³ · ${fmt(group.count, 0)} шт` : '';
+  if (!group) { stock.innerHTML = '<p class="hint">Выберите партию с остатком брёвен.</p>'; return; }
+  const preferred = x => String(x.id) === String(p.log_id ?? p.log) || logGroupKey(x) === p.batch;
+  const items = group.items.sort((a,b) => preferred(b) - preferred(a) || a.diameter_mm - b.diameter_mm || a.length_mm - b.length_mm);
+  delete fe('species').dataset.manual;
+  fe('species').value = items[0].species;
+  stock.innerHTML = `<p class="hint">В партии ${fmt(group.count, 0)} шт · ${fmt(group.volume_m3, 3)} м³. Заполните только нужные позиции. По штукам объём рассчитается автоматически. Для части бревна укажите только объём.</p>` +
+    items.map(x => `<section class="form-row" data-log-id="${x.id}">
+      <div class="form-row-head">
+        <div><b>Ø${x.diameter_mm} × ${lenM(x.length_mm)} · ${esc(x.species)}</b>
+          <p class="hint">№${x.position_number} · Остаток ${fmt(x.count, 0)} шт · ${fmt(x.volume_m3, 3)} м³</p></div>
+        <button type="button" class="lnk" data-a="sawall" data-v="${x.count}" aria-label="Все брёвна позиции №${x.position_number}">Все</button>
+      </div>
+      <div class="fgrid">
+        <div class="fld half"><label for="log-count-${x.id}">В распил, шт</label><input id="log-count-${x.id}" data-k="logCount" inputmode="numeric" placeholder="0" autocomplete="off"></div>
+        <div class="fld half"><label for="log-volume-${x.id}">Объём, м³</label><input id="log-volume-${x.id}" data-k="logVolume" inputmode="decimal" placeholder="Авто" autocomplete="off"></div>
+      </div>
+      <p class="form-error" hidden></p>
+    </section>`).join('');
 }
 async function submitForm() {
   // Проверяем исходные значения до trim и преобразования чисел, в том числе при автозаполнении.
@@ -2725,7 +2848,7 @@ const ADMIN_DELETE = {
   order: ['/orders', 'Заказ и его оплаты будут удалены. У завершённого заказа отгрузка отменится и товар вернётся на склад.'],
   arrival: ['/arrivals', 'Брёвна из этого прихода будут сняты со склада, если они ещё не израсходованы.'],
   fwarr: ['/firewood/arrivals', 'Объём прихода будет вычтен из остатка сырья.'],
-  sawing: ['/sawing', 'Сырьё вернётся в партии, а выпущенные доски будут сняты со склада, если их нет в заказах и продажах.'],
+  sawing: ['/sawing', 'Брёвна вернутся на склад, а выпущенные доски будут списаны. Отменить распил можно, если доски не корректировали и их нет в заказах и продажах.'],
   sale: ['/sales', 'Проданные доски вернутся на склад.'],
   staff: ['/users', 'Сотрудник потеряет доступ к приложению. Его операции останутся в журнале.']
 };
@@ -2739,7 +2862,11 @@ function stockEditor(key, title, item, fields) {
     <div class="fld"><label for="edit-reason">Причина корректировки</label>
       <input id="edit-reason" data-stock-field="reason" inputmode="text" required maxlength="300" autocomplete="off" placeholder="Например, недостача при пересчёте"></div>
     <button type="submit" class="btn" data-stock-save="${esc(key)}">Сохранить</button>
+    <button type="button" class="btn ghost" data-a="refreshstock" hidden>Обновить склад</button>
   </form>`);
+  // Снимок привязан к этой форме, даже если кэш успеет обновиться до сохранения.
+  $('#stockedit').stockExpected = Object.fromEntries(fields.map(([name, , mode]) => [name,
+    mode === 'text' ? item[name] ?? '' : item[name] == null ? null : Number(item[name])]));
 }
 const BOARD_EDITOR = [
   ['species','Порода','text'], ['grade','Сорт','text',true],
@@ -2795,9 +2922,9 @@ const ACT = {
       <div class="dl"><span class="mut">Клиент</span><b>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</b></div>
       <div class="dl"><span class="mut">Статус</span>${stl(o.status, 1)}</div><div class="order-content">${orderContents({...o,firewood_items:[]}).map(x=>`<span>${esc(x)}</span>`).join('')}</div>
 ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}</span><b>${fmt(p.volume_m3,3)} м³ × ${fmt(p.price,2)} ₽</b></div>`).join('')}
-      ${osum(o) > 0 ? `<div class="dl"><span class="mut">Сумма</span><b>${fmt(osum(o), 0)} ₽</b></div><div class="dl"><span class="mut">Оплата</span><b>${esc(payTxt(o) || '—')}</b></div>` : ''}${positions ? `<div class="dl"><span class="mut">Позиций</span><b>${positions}</b></div>` : ''}
+      ${osum(o) > 0 ? `<div class="dl"><span class="mut">Сумма</span><b>${fmt(osum(o), 2)} ₽</b></div><div class="dl"><span class="mut">Оплата</span><b>${esc(payTxt(o) || '—')}</b></div>` : ''}${positions ? `<div class="dl"><span class="mut">Позиций</span><b>${positions}</b></div>` : ''}
       <div class="dl"><span class="mut">Создан</span><b>${esc(odate(o, {day: 'numeric', month: 'long', year: 'numeric'}) || '—')}</b></div>
-      <div class="stackb">${canOrd() && isOpen(o) ? `<button class="btn" data-a="done" data-v="${esc(o.id)}">Завершить заказ</button>` : ''}${orderStatusButtons(o,true)}${canOrd() && o.status !== 'canceled' && osum(o) > 0 ? `<button class="btn ghost" data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}<button class="btn ghost" data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>${deleteButton('order',o.id)}</div>`);
+      <div class="stackb">${canOrd() && isOpen(o) ? `<button class="btn" data-a="done" data-v="${esc(o.id)}">Завершить заказ</button>` : ''}${orderStatusButtons(o,true)}${canOrd() && o.status !== 'canceled' && osum(o) > 0 ? `<button class="btn ghost" data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}${o.status !== 'canceled' ? `<button class="btn ghost" data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>` : ''}${deleteButton('order',o.id)}</div>`);
   },
   jtoggle: (_, toggle) => {
     const expanded = toggle.getAttribute('aria-expanded') !== 'true';
@@ -2849,13 +2976,13 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   },
   debtc: v => {
     const a = D.debts.filter(d => d.contractor_id == v);
-    sheet(`<h3>${esc(D.con[v] || 'Клиент не указан')}</h3><p class="mut">Долг: ${fmt(tot(a, x => x.due), 2)} ₽</p>
-      ${a.map(d => li(`Заказ №${esc(onum(d))}`, esc(sdate(d.created_at)), `${fmt(d.due, 0)} ₽`, `из ${fmt(d.total, 0)} ₽`, {a: 'pay', d: d.order_id})).join('')}`);
+    sheet(`<h3>${esc(D.con[v] || 'Клиент не указан')}</h3><p class="mut">Долг: ${fmt(moneySum(a, x => x.due), 2)} ₽</p>
+      ${a.map(d => li(`Заказ №${esc(onum(d))}`, esc(sdate(d.created_at)), `${fmt(d.due, 2)} ₽`, `из ${fmt(d.total, 2)} ₽`, {a: 'pay', d: d.order_id})).join('')}`);
   },
   pay: async v => {
     let d; try { d = await api(`/orders/${v}/payments`); } catch (e) { if (e === staleRequest) return; toast(e.message, 'err'); return; }
     await ensureCon();
-    const due = Math.max(Math.round((d.total_price - d.paid_amount) * 100) / 100, 0), mgr = S.role === 'manager';
+    const due = oDue(d), mgr = S.role === 'manager';
     const hist = (d.payments || []).map(p => li(esc(fmt(p.amount, 2) + ' ₽'), esc(p.note || ''), '', esc(new Date(p.created_at).toLocaleDateString('ru-RU', {day: 'numeric', month: 'short', year: 'numeric'})), mgr ? {a: 'payx', d: p.id + ':' + v} : {})).join('');
     sheet(`<h3>Оплата · заказ №${esc(onum(d))}</h3><p class="mut">${esc(D.con[d.contractor_id] || 'Клиент не указан')}</p>
       <div class="dl"><span class="mut">Сумма заказа</span><b>${fmt(d.total_price, 2)} ₽</b></div>
@@ -2867,11 +2994,11 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
       ${hist ? `<h2 class="grp" style="margin-top:24px"><span>История оплат</span></h2>${hist}${mgr ? '<p class="mut sm" style="margin-top:8px">Чтобы убрать ошибочную оплату, нажмите на неё.</p>' : ''}` : ''}`);
   },
   payok: async (v, el) => {
-    const a = num($('#pa').value);
-    if (!(a > 0)) { notify('error'); toast('Укажите сумму оплаты', 'err'); return; }
+    const amount = cents($('#pa').value);
+    if (!(amount > 0 && amount <= maxPaymentCents)) { notify('error'); toast('Укажите оплату от 0,01 до 1 000 000 000 ₽ с точностью до копейки', 'err'); return; }
     el.disabled = true;
     try {
-      await api(`/orders/${v}/payments`, {method: 'POST', body: JSON.stringify({amount: a, note: $('#pn').value.trim()})});
+      await api(`/orders/${v}/payments`, {method: 'POST', body: JSON.stringify({amount: amount / 100, note: $('#pn').value.trim()})});
       notify('success'); closeSheet(); toast('Оплата записана'); if (S.cur === 'orders') vOrders(true);
     } catch (e) { if (e === staleRequest) return; notify('error'); toast(e.message, 'err'); el.disabled = false; }
   },
@@ -3010,6 +3137,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
       ${t === 'logs' ? `<button class="btn rip" style="margin-top:14px" data-a="mk" data-v="sawing:log:${x.id}">Записать распиловку из этой партии</button>` : ''}
       ${S.role === 'manager' ? `<button class="btn ghost" style="margin-top:10px" data-a="adj" data-v="${t}:${x.id}">Списать или исправить остаток</button>` : ''}`);
   },
+  refreshstock: () => show('stock'),
   boardedit: id => {
     const b = find('boards', id);
     if (canSuper() && b) stockEditor('board:' + id, 'Позиция склада №' + b.position_number, b, BOARD_EDITOR);
@@ -3048,6 +3176,10 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   done: (v, el) => ask('ok', 'Завершить заказ №' + orderNumberFor(v), 'Товары будут списаны со склада и проведены как продажа.', 'Завершить').then(ok => ok && doComplete(v, el)),
   pdf: v => pdfSheet(v), pdfsend: (v, el) => pdfDo('send', v, el), pdfdl: (v, el) => pdfDo('dl', v, el), pdfview: (v, el) => pdfDo('view', v, el),
   addrow: type => { const row = addFormRow(type); row?.querySelector('input,select')?.focus(); calcForm(); },
+  sawall: (count, el) => {
+    fe('logCount', el.closest('[data-log-id]')).value = count;
+    calcForm();
+  },
   removerow: (_, el) => { el.closest('[data-form-row]').remove(); $('#form-rows + .form-row-tools button')?.focus(); calcForm(); },
   logauto: (_, el) => {
     const row = el.closest('[data-form-row]');
@@ -3112,7 +3244,7 @@ document.addEventListener('submit', async e => {
   const button = $('[data-stock-save]', form);
   if (button.disabled) return;
   const [kind, id] = button.dataset.stockSave.split(':');
-  const patch = {};
+  const patch = {expected: form.stockExpected};
   for (const input of $$('[data-stock-field]', form)) {
     if (pdfField(input) && !checkPDFField(input)) return;
     const key = input.dataset.stockField, raw = input.value.trim();
@@ -3120,17 +3252,26 @@ document.addEventListener('submit', async e => {
       input.focus(); toast('Укажите причину корректировки до 300 символов', 'err'); return;
     }
     patch[key] = input.inputMode === 'text' ? raw : raw === '' && !input.required ? null : Number(raw.replace(',', '.'));
-    if (typeof patch[key] === 'number' && !Number.isFinite(patch[key])) {
-      input.focus(); toast('Проверьте числовое значение', 'err'); return;
+    if (typeof patch[key] === 'number') {
+      const digits = input.inputMode === 'numeric' ? 0 : key === 'raw_m3' ? 7 : key === 'price_per_m3' ? 2 : 3;
+      if (!Number.isFinite(fixedUnits(raw, digits))) {
+        input.focus(); toast(digits ? `Укажите неотрицательное число с точностью до ${digits} знаков после запятой` : 'Укажите неотрицательное целое число', 'err'); return;
+      }
     }
+  }
+  if (kind === 'board' && (patch.count === 0) !== (patch.volume_m3 === 0)) {
+    toast('Количество и объём досок должны быть одновременно положительными или нулевыми', 'err'); return;
   }
   button.disabled = true;
   try {
     await api(kind === 'board' ? '/boards/' + id : '/firewood/stock', {method:'PUT', body:JSON.stringify(patch)});
     notify('success'); toast('Остатки обновлены');
     if (form.isConnected && S.cur === 'stock') show('stock');
-  } catch (err) { if (err === staleRequest) return; toast(err.message, 'err'); }
-  finally { button.disabled = false; }
+  } catch (err) {
+    if (err === staleRequest || !form.isConnected) return;
+    if (err.status === 409) $('[data-a="refreshstock"]', form).hidden = false;
+    toast(err.message, 'err');
+  } finally { button.disabled = false; }
 });
 document.addEventListener('input', e => {
   const t = e.target;

@@ -177,9 +177,9 @@ func (h *OrderHandler) CompleteOrder(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, repository.ErrOrderNotFound):
 			status = http.StatusNotFound
-		case errors.Is(err, repository.ErrOrderClosed), errors.Is(err, repository.ErrInsufficientStock):
+		case errors.Is(err, repository.ErrOrderClosed), errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrStockChanged):
 			status = http.StatusConflict
-		case errors.Is(err, repository.ErrOrderEmpty), errors.Is(err, repository.ErrBoardNotFound):
+		case errors.Is(err, repository.ErrOrderEmpty), errors.Is(err, repository.ErrBoardNotFound), errors.Is(err, repository.ErrInvalidAmount):
 			status = http.StatusBadRequest
 		}
 		http.Error(w, err.Error(), status)

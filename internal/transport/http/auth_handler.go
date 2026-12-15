@@ -1,14 +1,16 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
+
 	"telegram-mini-app/internal/domain"
 	"telegram-mini-app/internal/repository"
-	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -86,6 +88,15 @@ func hashWebPassword(w http.ResponseWriter, password string) (string, bool) {
 // Register создаёт сотрудника с паролем.
 // Маршрут POST /api/v1/users доступен только менеджеру (см. router.go).
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
+	registerEmployee(w, r, h.repo)
+}
+
+type employeeRegistrar interface {
+	CreateUser(context.Context, string, string, domain.Role) (*domain.User, error)
+	AddOrganizationMember(context.Context, int64, int64, domain.Role) error
+}
+
+func registerEmployee(w http.ResponseWriter, r *http.Request, repo employeeRegistrar) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 
 	var req RegisterRequest
@@ -124,20 +135,17 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	user, err := h.repo.CreateUser(ctx, req.Username, hashedPassword, req.Role)
+	user, err := repo.CreateUser(ctx, req.Username, hashedPassword, req.Role)
 	if err != nil {
 		var pgErr *pgconn.PgError
-		if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
-			serverError(w, r, "не удалось создать пользователя", err)
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			http.Error(w, "Логин занят. Чтобы подключить действующего пользователя, передайте ему код приглашения.", http.StatusConflict)
 			return
 		}
-		user, err = h.repo.GetUserByUsername(ctx, req.Username)
-		if err != nil || bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
-			http.Error(w, "пользователь с таким логином уже существует", http.StatusConflict)
-			return
-		}
+		serverError(w, r, "не удалось создать пользователя", err)
+		return
 	}
-	if err := h.repo.AddOrganizationMember(ctx, actor.OrganizationID, user.ID, req.Role); err != nil {
+	if err := repo.AddOrganizationMember(ctx, actor.OrganizationID, user.ID, req.Role); err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			http.Error(w, "пользователь уже состоит в организации", http.StatusConflict)

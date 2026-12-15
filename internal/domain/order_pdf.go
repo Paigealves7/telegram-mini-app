@@ -1,6 +1,6 @@
 package domain
 
-// OrderLine — позиция заказа вместе с описанием доски со склада (для накладной).
+// OrderLine — строка накладной с характеристиками товара на момент заказа.
 // Price — цена за 1 м³.
 type OrderLine struct {
 	FirewoodKind   string

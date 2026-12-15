@@ -134,7 +134,7 @@ func TestOrganizationNumberingAndStock(t *testing.T) {
 	}
 	saw := func() *domain.SawingOperation {
 		op, err := r.CreateSawingOperation(ctx, 1, &domain.SawingOperation{WorkerID: 1, Date: "2026-12-15"},
-			[]domain.SawedLog{{LogID: &next.Items[0].ID, VolumeM3: 1}},
+			[]domain.SawedLog{{LogID: &next.Items[0].ID, Count: 5, VolumeM3: 1}},
 			[]domain.Board{{Species: "Ель", HeightMM: 50, WidthMM: 100, LengthMM: 4000, Count: 10, VolumeM3: 0.2}})
 		check(err)
 		return op
@@ -200,8 +200,10 @@ func TestOrganizationNumberingAndStock(t *testing.T) {
 	}
 	b := op.Boards[0]
 	b.Count, b.VolumeM3 = 9, 0.18
-	check(r.UpdateBoard(ctx, 1, b, 2, "Пересчёт"))
-	check(r.SetFirewoodStock(ctx, 1, domain.FirewoodStock{RawM3: 7.1234567, SplitM3: 2, RoundM3: 0}, 2, "Инвентаризация"))
+	check(r.UpdateBoard(ctx, 1, b, op.Boards[0], 2, "Пересчёт"))
+	current, err := r.GetFirewoodStock(ctx, 1)
+	check(err)
+	check(r.SetFirewoodStock(ctx, 1, domain.FirewoodStock{RawM3: 7.1234567, SplitM3: 2, RoundM3: 0}, *current, 2, "Инвентаризация"))
 	exec(`UPDATE organization_members SET role='worker' WHERE user_id=1;
 		UPDATE users SET display_name='Другое имя' WHERE id=1`)
 	history, err := r.ListStockAdjustments(ctx, 1, 20, 0)

@@ -144,7 +144,7 @@ func seedDemoProduction(ctx context.Context, tx pgx.Tx, orgID, actorID, supplier
 	}
 	sawing := domain.SawingOperation{WorkerID: actorID, Date: today}
 	if err := createSawingOperationTx(ctx, tx, orgID, &sawing, []domain.SawedLog{
-		{LogID: &pineLogs[0].ID, VolumeM3: 5.600},
+		{LogID: &pineLogs[0].ID, Count: pineLogs[0].Count},
 	}, boards); err != nil {
 		return nil, err
 	}
@@ -253,60 +253,69 @@ func (r *Repository) DeleteSawing(ctx context.Context, orgID int64, id int64) er
 		if err := r.lockNumbering(ctx, tx, orgID); err != nil {
 			return err
 		}
-		var operationID int64
-		if err := tx.QueryRow(ctx, `SELECT id FROM sawing_operations WHERE organization_id = $1 AND id=$2 FOR UPDATE`, orgID, id).Scan(&operationID); err != nil {
+		var expected int64
+		if err := tx.QueryRow(ctx, `SELECT jsonb_array_length(produced_boards) FROM sawing_operations
+			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, orgID, id).Scan(&expected); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `SELECT id FROM boards WHERE organization_id = $1 AND sawing_id=$2 ORDER BY id FOR UPDATE`, orgID, id); err != nil {
 			return err
 		}
-		var hasBoards, used, hasUnlinkedLogs bool
-		err := tx.QueryRow(ctx, `SELECT
-			EXISTS (SELECT 1 FROM boards WHERE organization_id = $1 AND sawing_id=$2),
-			EXISTS (SELECT 1 FROM boards b WHERE b.organization_id = $1 AND b.sawing_id=$2 AND (
-				EXISTS (SELECT 1 FROM sale_boards WHERE organization_id = $1 AND board_id=b.id)
-				OR EXISTS (SELECT 1 FROM order_boards WHERE organization_id = $1 AND board_id=b.id))),
-			EXISTS (SELECT 1 FROM sawed_logs WHERE organization_id = $1 AND sawing_id=$2 AND log_id IS NULL)`, orgID, id).
-			Scan(&hasBoards, &used, &hasUnlinkedLogs)
+		result, err := tx.Exec(ctx, `DELETE FROM boards b USING sawing_operations so,
+			LATERAL jsonb_to_recordset(so.produced_boards) initial(id bigint, count int, volume_m3 numeric)
+			WHERE so.organization_id=$1 AND so.id=$2 AND b.organization_id=so.organization_id AND b.sawing_id=so.id
+				AND b.id=initial.id AND b.count=initial.count AND b.volume_m3=initial.volume_m3
+				AND NOT EXISTS (SELECT 1 FROM sale_boards WHERE organization_id=$1 AND board_id=b.id)
+				AND NOT EXISTS (SELECT 1 FROM order_boards WHERE organization_id=$1 AND board_id=b.id)
+				AND NOT EXISTS (SELECT 1 FROM stock_adjustments WHERE organization_id=$1 AND kind='board' AND item_id=b.id)`, orgID, id)
 		if err != nil {
 			return err
 		}
-		if !hasBoards || hasUnlinkedLogs {
-			return fmt.Errorf("%w: у распила нет связи с выпущенными досками или партией сырья", ErrOperationInUse)
-		}
-		if used {
-			return fmt.Errorf("%w: доски из распила есть в заказах или продажах", ErrOperationInUse)
+		if expected == 0 || result.RowsAffected() != expected {
+			return fmt.Errorf("%w: доски из распила уже изменены, проданы или добавлены в заказ", ErrOperationInUse)
 		}
 		if _, err := tx.Exec(ctx, `SELECT li.id FROM log_items li
 			WHERE li.organization_id = $1 AND li.id IN (SELECT log_id FROM sawed_logs WHERE organization_id = $1 AND sawing_id=$2) ORDER BY li.id FOR UPDATE`, orgID, id); err != nil {
 			return err
 		}
-		// У старых распилов точное число списанных брёвен не сохранилось.
-		// Восстанавливаем его по доле объёма, как в миграции учёта остатков.
-		if _, err := tx.Exec(ctx, `WITH restored AS (
-			SELECT log_id, SUM(COALESCE(consumed_volume_m3, volume_m3)) AS volume,
-				COALESCE(SUM(consumed_count),0) AS pieces,
-				COALESCE(SUM(volume_m3) FILTER (WHERE consumed_count IS NULL),0) AS legacy_volume
-			FROM sawed_logs WHERE organization_id = $1 AND sawing_id=$2 GROUP BY log_id
+		// Только точные дельты. Если после частичного распила без списания
+		// штук израсходовали все брёвна, сначала нужно отменить поздний расход.
+		var complete bool
+		err = tx.QueryRow(ctx, `WITH restored AS (
+			SELECT log_id, SUM(consumed_volume_m3) AS volume, SUM(consumed_count) AS pieces,
+				BOOL_AND(consumed_count IS NOT NULL AND consumed_volume_m3 IS NOT NULL) AS exact
+			FROM sawed_logs WHERE organization_id=$1 AND sawing_id=$2 GROUP BY log_id
+		), updated AS (
+			UPDATE log_items li SET
+				remaining_volume_m3=li.remaining_volume_m3+r.volume,
+				remaining_count=li.remaining_count+r.pieces
+			FROM restored r WHERE li.organization_id=$1 AND li.id=r.log_id AND r.exact
+				AND li.remaining_count+r.pieces BETWEEN 1 AND li.count
+				AND li.remaining_volume_m3+r.volume > 0 AND li.remaining_volume_m3+r.volume <= li.volume_m3
+			RETURNING li.id
 		)
-		UPDATE log_items li SET
-			remaining_volume_m3=LEAST(li.volume_m3,li.remaining_volume_m3+r.volume),
-			remaining_count=CASE WHEN li.remaining_volume_m3+r.volume <= 0 THEN 0
-				WHEN li.remaining_volume_m3+r.volume >= li.volume_m3 THEN li.count
-				ELSE LEAST(li.count, GREATEST(1, li.remaining_count+r.pieces+
-					ROUND(li.count*r.legacy_volume/NULLIF(li.volume_m3,0)))) END
-		FROM restored r WHERE li.organization_id = $1 AND li.id=r.log_id`, orgID, id); err != nil {
+		SELECT EXISTS (SELECT FROM restored) AND (SELECT COUNT(*) FROM restored)=(SELECT COUNT(*) FROM updated)`,
+			orgID, id).Scan(&complete)
+		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM boards WHERE organization_id = $1 AND sawing_id=$2`, orgID, id); err != nil {
-			return err
+		if !complete {
+			return fmt.Errorf("%w: нельзя точно восстановить брёвна. Проверьте корректировки и сначала отмените более поздние распилы этой позиции", ErrOperationInUse)
 		}
 		_, err = tx.Exec(ctx, `DELETE FROM sawing_operations WHERE organization_id = $1 AND id=$2`, orgID, id)
 		return err
 	})
 }
 
-func (r *Repository) UpdateBoard(ctx context.Context, orgID int64, b domain.Board, actorID int64, reason string) error {
+func sameBoardGeometry(a, b domain.Board) bool {
+	return a.HeightMM == b.HeightMM && a.WidthMM == b.WidthMM && a.LengthMM == b.LengthMM && a.Species == b.Species
+}
+
+func sameBoardPrice(a, b *float64) bool {
+	return a == b || (a != nil && b != nil && *a == *b)
+}
+
+func (r *Repository) UpdateBoard(ctx context.Context, orgID int64, b, expected domain.Board, actorID int64, reason string) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
 		if err := lockOrgShare(ctx, tx, orgID); err != nil {
 			return err
@@ -315,11 +324,23 @@ func (r *Repository) UpdateBoard(ctx context.Context, orgID int64, b domain.Boar
 		if err != nil {
 			return err
 		}
+		if old.Count != expected.Count || old.VolumeM3 != expected.VolumeM3 ||
+			!sameBoardGeometry(old, expected) || old.Grade != expected.Grade || !sameBoardPrice(old.PricePerM3, expected.PricePerM3) {
+			return ErrStockChanged
+		}
+		if !sameBoardGeometry(b, old) {
+			var used bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM order_boards WHERE organization_id=$1 AND board_id=$2)
+				OR EXISTS (SELECT 1 FROM sale_boards WHERE organization_id=$1 AND board_id=$2)`, orgID, b.ID).Scan(&used); err != nil {
+				return err
+			}
+			if used {
+				return fmt.Errorf("%w: нельзя менять породу и размеры доски из заказа или продажи. Создайте новую позицию", ErrOperationInUse)
+			}
+		}
 		b.PositionNumber = old.PositionNumber
-		sameSpec := b.HeightMM == old.HeightMM && b.WidthMM == old.WidthMM && b.LengthMM == old.LengthMM &&
-			b.Species == old.Species && b.Grade == old.Grade
-		samePrice := old.PricePerM3 == b.PricePerM3 ||
-			(old.PricePerM3 != nil && b.PricePerM3 != nil && *old.PricePerM3 == *b.PricePerM3)
+		sameSpec := sameBoardGeometry(b, old) && b.Grade == old.Grade
+		samePrice := sameBoardPrice(old.PricePerM3, b.PricePerM3)
 		if sameSpec && samePrice && b.Count == old.Count && b.VolumeM3 == old.VolumeM3 {
 			return nil
 		}

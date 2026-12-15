@@ -2,8 +2,11 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"telegram-mini-app/internal/domain"
 	"telegram-mini-app/internal/repository"
@@ -21,6 +24,37 @@ type CreateSawingRequest struct {
 	Date   string            `json:"date" validate:"required"`
 	Logs   []domain.SawedLog `json:"logs" validate:"required,min=1,dive"`
 	Boards []domain.Board    `json:"boards" validate:"required,min=1,dive"`
+}
+
+func (req *CreateSawingRequest) validate() error {
+	for i := range req.Boards {
+		b := &req.Boards[i]
+		if err := domain.ValidatePDFText(b.Species, b.Grade); err != nil {
+			return err
+		}
+		b.Species, b.Grade = strings.TrimSpace(b.Species), strings.TrimSpace(b.Grade)
+		if utf8.RuneCountInString(b.Grade) > 64 {
+			return fmt.Errorf("доски, позиция %d: сорт может содержать до 64 символов", i+1)
+		}
+		volume, err := domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, b.Count)
+		if err != nil {
+			return fmt.Errorf("доски, позиция %d: %w", i+1, err)
+		}
+		b.VolumeM3 = volume
+		if b.PricePerM3 != nil && !domain.ValidMoney(*b.PricePerM3) {
+			return fmt.Errorf("доски, позиция %d: укажите цену с точностью до копеек", i+1)
+		}
+	}
+	if err := Validate.Struct(req); err != nil {
+		return errors.New(validationMessage(err))
+	}
+	for i, item := range req.Logs {
+		if item.Count == 0 && item.VolumeM3 == 0 {
+			return fmt.Errorf("сырьё, позиция %d: укажите количество брёвен или объём", i+1)
+		}
+	}
+	_, err := parseDate(req.Date)
+	return err
 }
 
 func (h *SawingHandler) GetList(w http.ResponseWriter, r *http.Request) {
@@ -56,17 +90,7 @@ func (h *SawingHandler) CreateSawing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, board := range req.Boards {
-		if !validPDFText(w, board.Species, board.Grade) {
-			return
-		}
-	}
-	if err := Validate.Struct(req); err != nil {
-		http.Error(w, validationMessage(err), http.StatusBadRequest)
-		return
-	}
-
-	if _, err := parseDate(req.Date); err != nil {
+	if err := req.validate(); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

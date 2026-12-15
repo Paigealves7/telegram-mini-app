@@ -38,17 +38,15 @@ func (s *OrderService) CreateOrder(ctx context.Context, orgID int64, order *doma
 		log.Printf("ORDER %d: не удалось загрузить позиции уведомления: %v", createdOrder.ID, linesErr)
 		msg.WriteString("Состав временно недоступен.")
 	} else {
-		total := domain.Round2(createdOrder.DeliveryPrice + createdOrder.ExtraPrice)
 		for _, line := range lines {
-			total += domain.LineTotal(line.Price, line.VolumeM3)
 			count := ""
 			if line.FirewoodKind == "" {
 				count = formatInt(line.Count) + " шт "
 			}
 			fmt.Fprintf(&msg, "• %s — %s(%s м³)\n", html.EscapeString(itemTitle(line)), count, formatVolume(line.VolumeM3))
 		}
-		fmt.Fprintf(&msg, "\n<b>Сумма:</b> %s ₽", formatMoney(domain.Round2(total)))
 	}
+	fmt.Fprintf(&msg, "\n<b>Сумма:</b> %s ₽", formatMoney(createdOrder.TotalPrice))
 	s.botService.NotifyAsync(createdOrder.MasterID, msg.String())
 
 	return createdOrder, nil
@@ -62,6 +60,8 @@ func (s *OrderService) CompleteOrder(ctx context.Context, orgID, orderID, userID
 		case errors.Is(err, repository.ErrOrderNotFound),
 			errors.Is(err, repository.ErrOrderClosed),
 			errors.Is(err, repository.ErrOrderEmpty),
+			errors.Is(err, repository.ErrStockChanged),
+			errors.Is(err, repository.ErrInvalidAmount),
 			errors.Is(err, repository.ErrInsufficientStock),
 			errors.Is(err, repository.ErrBoardNotFound):
 			return err

@@ -154,7 +154,8 @@ type SawedLog struct {
 	ID       int64   `json:"id"`
 	SawingID int64   `json:"sawing_id"`
 	LogID    *int64  `json:"log_id,omitempty" validate:"required"`
-	VolumeM3 float64 `json:"volume_m3" validate:"required,gt=0"`
+	Count    int     `json:"count" validate:"gte=0"`
+	VolumeM3 float64 `json:"volume_m3" validate:"gte=0"`
 }
 
 type Board struct {
@@ -210,20 +211,21 @@ type SaleItem struct {
 }
 
 type Sale struct {
-	SaleNumber    int64      `json:"sale_number"`
-	ID            int64      `json:"id"`
-	OrderID       *int64     `json:"order_id,omitempty"`
-	OrderNumber   int64      `json:"order_number,omitempty"`
-	IsOrderSale   bool       `json:"is_order_sale"`
-	ContractorID  int64      `json:"contractor_id"`
-	TruckNumber   string     `json:"truck_number"`
-	DeliveryPrice float64    `json:"delivery_price"`
-	ExtraPrice    float64    `json:"extra_price"`
-	TotalVolume   float64    `json:"total_volume"`
-	TotalPrice    float64    `json:"total_price"`
-	CreatedBy     int64      `json:"created_by"`
-	CreatedAt     time.Time  `json:"created_at"`
-	Items         []SaleItem `json:"items,omitempty"`
+	SaleNumber    int64               `json:"sale_number"`
+	ID            int64               `json:"id"`
+	OrderID       *int64              `json:"order_id,omitempty"`
+	OrderNumber   int64               `json:"order_number,omitempty"`
+	IsOrderSale   bool                `json:"is_order_sale"`
+	ContractorID  int64               `json:"contractor_id"`
+	TruckNumber   string              `json:"truck_number"`
+	DeliveryPrice float64             `json:"delivery_price"`
+	ExtraPrice    float64             `json:"extra_price"`
+	TotalVolume   float64             `json:"total_volume"`
+	TotalPrice    float64             `json:"total_price"`
+	CreatedBy     int64               `json:"created_by"`
+	CreatedAt     time.Time           `json:"created_at"`
+	Items         []SaleItem          `json:"items,omitempty"`
+	FirewoodItems []FirewoodOrderItem `json:"firewood_items,omitempty"`
 }
 
 type OrderStatus string
@@ -263,7 +265,7 @@ type Order struct {
 	CreatedAt     time.Time           `json:"created_at"`
 	UpdatedAt     time.Time           `json:"updated_at"`
 	Items         []OrderItem         `json:"items,omitempty"`
-	// Считаются при чтении списка: сумма заказа (позиции + доставка + допы) и сколько уже оплачено.
+	// Сумма заказа (позиции + доставка + допы) и сколько уже оплачено.
 	TotalPrice float64 `json:"total_price"`
 	PaidAmount float64 `json:"paid_amount"`
 }

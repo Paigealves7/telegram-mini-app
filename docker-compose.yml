@@ -2,8 +2,11 @@ services:
   postgres:
     image: postgres:15-alpine
     container_name: sawmill_db
+    # TIMESTAMP без зоны хранит UTC, в том числе в существующем томе.
+    command: ["postgres", "-c", "timezone=UTC"]
     restart: always
     environment:
+      TZ: UTC
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD не задан в .env}
       POSTGRES_DB: telegram-mini-app_db
@@ -39,7 +42,7 @@ services:
         max-size: "10m" # без ограничения логи Docker со временем забивают диск
         max-file: "3"
 
-  # Миграции 16–17 для новой БД и существующего тома с миграциями 1–15.
+  # Миграции 16–19 для новой БД и существующего тома с миграциями 1–15.
   member-migration:
     image: postgres:15-alpine
     depends_on:
@@ -51,7 +54,9 @@ services:
     volumes:
       - ./migrations/000016_member_active.up.sql:/member.sql:ro
       - ./migrations/000017_board_receipts.up.sql:/receipts.sql:ro
-    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/member.sql", "-f", "/receipts.sql"]
+      - ./migrations/000018_sawing_output.up.sql:/sawing.sql:ro
+      - ./migrations/000019_board_snapshots.up.sql:/snapshots.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/member.sql", "-f", "/receipts.sql", "-f", "/sawing.sql", "-f", "/snapshots.sql"]
 
   app:
     build:

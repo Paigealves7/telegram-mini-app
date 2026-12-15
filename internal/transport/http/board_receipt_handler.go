@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -35,26 +34,13 @@ func (b receiptBoard) board() (domain.Board, error) {
 	if err := domain.ValidatePDFText(b.Species, b.Grade); err != nil {
 		return domain.Board{}, err
 	}
-	// Считаем в мм³ и округляем всю позицию один раз до 0,001 м³ (NUMERIC(12,3)).
-	const mm3PerLitre int64 = 1_000_000
-	const maxMM3 = 1_000_000_000_000*mm3PerLitre - mm3PerLitre/2 - 1
-	mm3 := int64(1)
-	for _, n := range []int{b.HeightMM, b.WidthMM, b.LengthMM, b.Count} {
-		if n <= 0 || n > math.MaxInt32 {
-			return domain.Board{}, errors.New("размеры и количество должны быть положительными целыми числами до 2147483647")
-		}
-		if mm3 > maxMM3/int64(n) {
-			return domain.Board{}, errors.New("слишком большой объём досок")
-		}
-		mm3 *= int64(n)
-	}
-	litres := (mm3 + mm3PerLitre/2) / mm3PerLitre
-	if litres == 0 {
-		return domain.Board{}, errors.New("объём досок после округления равен нулю")
+	volume, err := domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, b.Count)
+	if err != nil {
+		return domain.Board{}, err
 	}
 	return domain.Board{
 		HeightMM: b.HeightMM, WidthMM: b.WidthMM, LengthMM: b.LengthMM,
-		Species: b.Species, Grade: b.Grade, Count: b.Count, VolumeM3: float64(litres) / 1000,
+		Species: b.Species, Grade: b.Grade, Count: b.Count, VolumeM3: volume,
 	}, nil
 }
 

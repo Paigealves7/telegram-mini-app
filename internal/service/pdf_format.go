@@ -2,7 +2,6 @@ package service
 
 import (
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 	"unicode"
@@ -58,13 +57,13 @@ func groupThousands(s string) string {
 
 // formatMoney: 1234567.891 -> "1 234 567,89".
 func formatMoney(v float64) string {
+	cents := domain.Cents(v)
 	sign := ""
-	if v < 0 {
+	if cents < 0 {
 		sign = "-"
-		v = -v
+		cents = -cents
 	}
-	intPart, frac, _ := strings.Cut(strconv.FormatFloat(v, 'f', 2, 64), ".")
-	return sign + groupThousands(intPart) + "," + frac
+	return sign + formatInt(cents/100) + fmt.Sprintf(",%02d", cents%100)
 }
 
 // formatVolume: 3.421 -> "3,421".
@@ -199,7 +198,7 @@ func upperFirst(s string) string {
 
 // amountInWords: 1234.56 -> "Одна тысяча двести тридцать четыре рубля 56 копеек".
 func amountInWords(v float64) string {
-	total := int64(math.Round(v * 100))
+	total := domain.Cents(v)
 	if total < 0 {
 		total = 0
 	}

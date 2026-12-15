@@ -71,7 +71,7 @@ func saveStockAdjustment(ctx context.Context, tx pgx.Tx, orgID int64, a *domain.
 	}
 	a.UserName, a.UserRole = name, role
 	a.DeltaCount = *a.AfterCount - *a.BeforeCount
-	a.DeltaVolume = round3(*a.AfterVolume - *a.BeforeVolume)
+	a.DeltaVolume = domain.M3(domain.Litres(*a.AfterVolume) - domain.Litres(*a.BeforeVolume))
 	return tx.QueryRow(ctx, `INSERT INTO stock_adjustments
 		(organization_id, kind, item_id, item_label, delta_count, delta_volume, reason, note,
 		 created_by, author_name, author_role, before_count, before_volume)
@@ -81,7 +81,7 @@ func saveStockAdjustment(ctx context.Context, tx pgx.Tx, orgID int64, a *domain.
 }
 
 // AdjustStock списывает (брак, потеря, свои нужды, другое) или добавляет (излишек) count штук позиции склада
-// и записывает операцию в журнал. Объём пересчитывается пропорционально остатку, как при продаже.
+// и записывает операцию в журнал. Списание пропорционально остатку, излишек считается по размерам.
 func (r *Repository) AdjustStock(ctx context.Context, orgID int64, kind string, itemID int64, count int, reason, note string, userID int64) (*domain.StockAdjustment, error) {
 	if count <= 0 || count > 1000000 || (reason == "other" && strings.TrimSpace(note) == "") {
 		return nil, errors.New("проверьте количество и причину корректировки")
@@ -119,13 +119,17 @@ func (r *Repository) AdjustStock(ctx context.Context, orgID int64, kind string, 
 			}
 			dv = domain.ItemVolume(cnt, vol, count)
 		} else {
-			dv = round3(float64(b.HeightMM) * float64(b.WidthMM) * float64(b.LengthMM) / 1e9 * float64(count))
+			dv, err = domain.BoardVolume(b.HeightMM, b.WidthMM, b.LengthMM, count)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %v", ErrStockChanged, err)
+			}
 		}
 		newCnt := cnt + sign*count
-		newVol := round3(vol + float64(sign)*dv)
-		if newCnt == 0 || newVol < 0 {
-			newVol = 0
+		litres := domain.Litres(vol) + int64(sign)*domain.Litres(dv)
+		if dv <= 0 || litres > domain.MaxLitres || newCnt > 2147483647 || (newCnt > 0 && litres <= 0) {
+			return nil, ErrStockChanged
 		}
+		newVol := domain.M3(litres)
 		if _, err := tx.Exec(ctx, `UPDATE boards SET count = $2, volume_m3 = $3 WHERE organization_id = $1 AND id = $4`, orgID, newCnt, newVol, itemID); err != nil {
 			return nil, err
 		}
@@ -148,18 +152,13 @@ func (r *Repository) AdjustStock(ctx context.Context, orgID int64, kind string, 
 			}
 			return nil, err
 		}
-		if count > rc {
+		newVol, newCnt, err := consumeLog(rv, rc, count, 0)
+		if err != nil {
 			return nil, ErrInsufficientStock
 		}
-		dv := domain.ItemVolume(rc, rv, count)
-		newVol := round3(rv - dv)
-		if rc-count == 0 || newVol < 0 {
-			newVol = 0
-		}
-		if _, err := tx.Exec(ctx, `UPDATE log_items SET remaining_count = $2, remaining_volume_m3 = $3 WHERE organization_id = $1 AND id = $4`, orgID, rc-count, newVol, itemID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE log_items SET remaining_count = $2, remaining_volume_m3 = $3 WHERE organization_id = $1 AND id = $4`, orgID, newCnt, newVol, itemID); err != nil {
 			return nil, err
 		}
-		newCnt := rc - count
 		adj.BeforeCount, adj.BeforeVolume, adj.AfterCount, adj.AfterVolume = &rc, &rv, &newCnt, &newVol
 		adj.ItemLabel = fmt.Sprintf("Бревно №%d · %s · Ø%d мм · %s · партия №%d", position, species, d, lenLabel(l), batch)
 

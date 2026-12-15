@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
-	"math"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"telegram-mini-app/internal/domain"
 	"telegram-mini-app/internal/repository"
 
 	"github.com/go-chi/chi/v5"
@@ -54,6 +54,25 @@ func (h *PaymentHandler) List(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(res)
 }
 
+// Проверяем масштаб исходного числа до потери последних цифр при переводе в float64.
+func paymentAmount(raw json.RawMessage) (float64, bool) {
+	mantissa, power, scientific := strings.Cut(strings.ToLower(string(raw)), "e")
+	_, fraction, _ := strings.Cut(mantissa, ".")
+	exponent := 0
+	if scientific {
+		var err error
+		exponent, err = strconv.Atoi(power)
+		if err != nil {
+			return 0, false
+		}
+	}
+	if exponent < len(fraction)-2 {
+		return 0, false
+	}
+	amount, err := strconv.ParseFloat(string(raw), 64)
+	return amount, err == nil && amount > 0 && amount <= 1e9 && domain.ValidMoney(amount)
+}
+
 func (h *PaymentHandler) Add(w http.ResponseWriter, r *http.Request) {
 	orgID, ok := requireOrgID(w, r)
 	if !ok {
@@ -70,15 +89,16 @@ func (h *PaymentHandler) Add(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<12)
 	var req struct {
-		Amount float64 `json:"amount"`
-		Note   string  `json:"note"`
+		Amount json.RawMessage `json:"amount"`
+		Note   string          `json:"note"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "некорректный JSON", http.StatusBadRequest)
 		return
 	}
-	if math.IsNaN(req.Amount) || math.IsInf(req.Amount, 0) || req.Amount <= 0 || req.Amount > 1e9 {
-		http.Error(w, "сумма оплаты должна быть больше нуля", http.StatusBadRequest)
+	amount, ok := paymentAmount(req.Amount)
+	if !ok {
+		http.Error(w, "укажите оплату от 0,01 до 1 000 000 000 ₽, не более двух знаков после запятой", http.StatusBadRequest)
 		return
 	}
 	note := strings.TrimSpace(req.Note)
@@ -87,8 +107,11 @@ func (h *PaymentHandler) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p, err := h.repo.AddPayment(r.Context(), orgID, id, req.Amount, note, user.UserID)
+	p, err := h.repo.AddPayment(r.Context(), orgID, id, amount, note, user.UserID)
 	switch {
+	case errors.Is(err, repository.ErrInvalidAmount):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	case errors.Is(err, repository.ErrOrderNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return

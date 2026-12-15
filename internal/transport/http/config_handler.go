@@ -49,7 +49,8 @@ func ConfigHandler(repo *repository.Repository) http.HandlerFunc {
 			role = domain.RolePending
 		}
 		pdfWriteJSON(w, http.StatusOK, map[string]any{
-			"pdf_send": pdfSendEnabled(), "user_id": user.UserID, "role": role,
+			"time_zone": domain.BusinessTimeZone(),
+			"pdf_send":  pdfSendEnabled(), "user_id": user.UserID, "role": role,
 			"is_super_admin": user.IsSuperAdmin, "organization_id": orgID,
 			"organization": org, "organizations": options,
 		})

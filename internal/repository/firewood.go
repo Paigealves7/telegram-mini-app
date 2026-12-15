@@ -126,7 +126,7 @@ func (r *Repository) DeleteFirewoodArrival(ctx context.Context, orgID int64, id 
 	})
 }
 
-func (r *Repository) SetFirewoodStock(ctx context.Context, orgID int64, target domain.FirewoodStock, actorID int64, reason string) error {
+func (r *Repository) SetFirewoodStock(ctx context.Context, orgID int64, target, expected domain.FirewoodStock, actorID int64, reason string) error {
 	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
 		if err := lockOrgShare(ctx, tx, orgID); err != nil {
 			return err
@@ -137,6 +137,9 @@ func (r *Repository) SetFirewoodStock(ctx context.Context, orgID int64, target d
 		current, err := readFirewoodStock(ctx, orgID, tx)
 		if err != nil {
 			return err
+		}
+		if expected != *current {
+			return ErrStockChanged
 		}
 		if target == *current {
 			return nil

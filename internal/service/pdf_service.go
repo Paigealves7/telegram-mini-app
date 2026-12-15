@@ -52,8 +52,16 @@ type fontPair struct {
 	bold    []byte
 }
 
+type pdfRepository interface {
+	GetOrderByID(context.Context, int64, int64) (*domain.Order, error)
+	GetOrderLines(context.Context, int64, int64) ([]domain.OrderLine, error)
+	GetContractorName(context.Context, int64, int64) (string, error)
+	GetOrderAuthor(context.Context, int64, int64) (*domain.User, error)
+	GetOrganizationByID(context.Context, int64) (*domain.Organization, error)
+}
+
 type PDFService struct {
-	repo    *repository.Repository
+	repo    pdfRepository
 	linkKey []byte
 	company string
 	info    string
@@ -63,7 +71,7 @@ type PDFService struct {
 
 // NewPDFService: шрифты ищутся на диске один раз при старте (в образе их ставит apk add font-dejavu),
 // во время работы ничего из интернета не скачивается.
-func NewPDFService(repo *repository.Repository, secret string) *PDFService {
+func NewPDFService(repo pdfRepository, secret string) *PDFService {
 	key := sha256.Sum256([]byte("pdf-link:" + secret))
 	s := &PDFService{
 		repo:    repo,
@@ -143,21 +151,31 @@ func findFontDir() string {
 	return ""
 }
 
-// BuildOrderPDF собирает накладную целиком в памяти. Клиент получает файл только если всё удалось.
-func (s *PDFService) BuildOrderPDF(ctx context.Context, orgID, orderID int64) (*OrderPDF, error) {
-	if s.active == nil {
-		if s.fontErr != nil && !errors.Is(s.fontErr, ErrPDFFonts) {
-			return nil, &PDFError{Stage: "шрифты", Err: s.fontErr}
-		}
-		return nil, ErrPDFFonts
-	}
-
+func (s *PDFService) orderForPDF(ctx context.Context, orgID, orderID int64) (*domain.Order, error) {
 	order, err := s.repo.GetOrderByID(ctx, orgID, orderID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, repository.ErrOrderNotFound
 		}
 		return nil, &PDFError{Stage: "заказ", Err: err}
+	}
+	if order.Status == domain.OrderStatusCanceled {
+		return nil, repository.ErrOrderCanceledPDF
+	}
+	return order, nil
+}
+
+// BuildOrderPDF собирает накладную целиком в памяти. Клиент получает файл только если всё удалось.
+func (s *PDFService) BuildOrderPDF(ctx context.Context, orgID, orderID int64) (*OrderPDF, error) {
+	order, err := s.orderForPDF(ctx, orgID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	if s.active == nil {
+		if s.fontErr != nil && !errors.Is(s.fontErr, ErrPDFFonts) {
+			return nil, &PDFError{Stage: "шрифты", Err: s.fontErr}
+		}
+		return nil, ErrPDFFonts
 	}
 	lines, err := s.repo.GetOrderLines(ctx, orgID, orderID)
 	if err != nil {
@@ -173,17 +191,21 @@ func (s *PDFService) BuildOrderPDF(ctx context.Context, orgID, orderID int64) (*
 		return nil, &PDFError{Stage: "ответственный за заказ", Err: err}
 	}
 
-	payments, err := s.repo.GetOrderPayments(ctx, orgID, orderID)
-	if err != nil {
-		return nil, &PDFError{Stage: "оплаты заказа", Err: err}
-	}
 	org, err := s.repo.GetOrganizationByID(ctx, orgID)
 	if err != nil {
 		return nil, &PDFError{Stage: "организация", Err: err}
 	}
-	data, err := s.renderWith(s.active, order, lines, client, pdfResponsible(author), payments.PaidAmount, org.Name, org.CompanyInfo)
+	data, err := s.renderWith(s.active, order, lines, client, pdfResponsible(author), order.PaidAmount, org.Name, org.CompanyInfo)
 	if err != nil {
 		return nil, &PDFError{Stage: "вёрстка", Err: err}
+	}
+	// За время вёрстки заказ могли отменить, удалить или заменить при сбросе.
+	current, err := s.orderForPDF(ctx, orgID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	if !current.CreatedAt.Equal(order.CreatedAt) {
+		return nil, repository.ErrOrderNotFound
 	}
 	number := order.OrderNumber
 	return &OrderPDF{Data: data, Filename: PDFFileName(number), OrderCreatedAt: order.CreatedAt, OrderNumber: number, OrganizationID: orgID}, nil
@@ -359,7 +381,7 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	drawHeader()
 
 	const rowH = 8.0
-	var totalVol, totalSum float64
+	var totalLitres, totalCents int64
 	if len(lines) == 0 {
 		pdf.SetFont(fontName, "", 9)
 		pdf.SetTextColor(120, 120, 120)
@@ -373,9 +395,9 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 			pdf.AddPage()
 			drawHeader()
 		}
-		sum := domain.LineTotal(l.Price, l.VolumeM3)
-		totalVol += l.VolumeM3
-		totalSum += sum
+		lineCents := domain.LineCents(l.Price, l.VolumeM3)
+		totalLitres += domain.Litres(l.VolumeM3)
+		totalCents += lineCents
 
 		pdf.SetDrawColor(215, 215, 215)
 		pdf.SetLineWidth(0.2)
@@ -386,7 +408,7 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 		}
 		cells := []string{
 			strconv.Itoa(i + 1), "", unit, itemCount(l),
-			formatVolume(l.VolumeM3), formatMoney(l.Price), formatMoney(sum),
+			formatVolume(l.VolumeM3), formatMoney(l.Price), formatMoney(domain.Rubles(lineCents)),
 		}
 		for j, c := range tableCols {
 			if j == 1 {
@@ -411,7 +433,9 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	}
 
 	// ----- итоги -----
-	grand := domain.Round2(totalSum + order.DeliveryPrice + order.ExtraPrice)
+	totalVol := domain.M3(totalLitres)
+	grandCents := totalCents + domain.Cents(order.DeliveryPrice) + domain.Cents(order.ExtraPrice)
+	grand := domain.Rubles(grandCents)
 	if pdf.GetY()+110 > bottomY {
 		pdf.AddPage()
 	}
@@ -441,7 +465,7 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 		pdf.CellFormat(valW, 8, txt, border, 1, "R", false, 0, "")
 	}
 	totalRow("Итого объём:", formatVolume(totalVol)+" м³", false)
-	totalRow("Сумма по позициям:", formatMoney(totalSum)+" руб.", false)
+	totalRow("Сумма по позициям:", formatMoney(domain.Rubles(totalCents))+" руб.", false)
 	if order.DeliveryPrice > 0 {
 		totalRow("Доставка:", formatMoney(order.DeliveryPrice)+" руб.", false)
 	}
@@ -452,7 +476,7 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	totalRow("ИТОГО К ОПЛАТЕ:", formatMoney(grand)+" руб.", true)
 	if paid > 0 {
 		totalRow("Оплачено:", formatMoney(paid)+" руб.", false)
-		totalRow("Остаток долга:", formatMoney(max(0, domain.Round2(grand-paid)))+" руб.", false)
+		totalRow("Остаток долга:", formatMoney(domain.Rubles(max(0, grandCents-domain.Cents(paid))))+" руб.", false)
 	}
 	pdf.SetY(max(pdf.GetY(), summaryEnd))
 

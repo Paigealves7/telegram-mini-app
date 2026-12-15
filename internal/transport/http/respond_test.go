@@ -62,6 +62,7 @@ func TestRespondError(t *testing.T) {
 		leak     string // этого текста в ответе быть не должно
 	}{
 		{"нет товара", repository.ErrInsufficientStock, http.StatusConflict, ""},
+		{"неверный распил", repository.ErrInvalidSawing, http.StatusBadRequest, ""},
 		{"нет доски", repository.ErrBoardNotFound, http.StatusBadRequest, ""},
 		{"внешний ключ", &pgconn.PgError{Code: "23503", Message: "violates foreign key constraint orders_contractor_id_fkey"}, http.StatusBadRequest, "constraint"},
 		{"дубль", &pgconn.PgError{Code: "23505", Message: "duplicate key value"}, http.StatusConflict, "duplicate"},

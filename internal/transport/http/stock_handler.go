@@ -81,8 +81,11 @@ func (h *StockHandler) Adjust(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, repository.ErrBoardNotFound), errors.Is(err, repository.ErrLogNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
-	case errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrLogSurplus):
+	case errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrLogSurplus), errors.Is(err, repository.ErrStockChanged):
 		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	case errors.Is(err, repository.ErrInvalidAmount):
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	case err != nil:
 		serverError(w, r, "не удалось записать корректировку", err)
