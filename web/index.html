@@ -764,6 +764,11 @@ body[data-view="home"] .home-grid,body[data-view="home"] .home-feed{display:grid
 .org-choice svg{flex:none;width:16px;height:16px}
 .org-gate{max-width:460px}
 .org-gate .org-list{max-height:min(45dvh,360px);overflow:auto;overscroll-behavior:contain}
+.staff-invites{margin-top:22px;border-radius:14px}
+.staff-invites .sh{flex-wrap:wrap;gap:8px 12px}
+.staff-invites .sh > *{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.staff-invites .sh .btn{width:auto;min-height:44px;padding:8px 12px;border-radius:12px;font-size:14px;white-space:normal}
+.staff-invites .org-list,.staff-invites .org-admin-card{margin:0}
 .org-check{margin:12px 0}
 .org-admin-card{display:grid;gap:12px;min-width:0;margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--s1);overflow-wrap:anywhere}
 .org-admin-card p{margin:3px 0}
@@ -2113,9 +2118,11 @@ async function acceptOrgInvite(raw) {
 
 function staffInvites(invites) {
   const active = (invites || []).filter(i => !i.revoked_at && i.used_count < i.max_uses && Date.parse(i.expires_at) > Date.now());
-  return `<section class="workspace-card">
-    <div class="sh"><h2>Приглашения</h2></div>
-    <button class="btn ghost" data-a="invitecreate">Пригласить по коду</button>
+  return `<section class="workspace-card staff-invites">
+    <div class="sh">
+      <h2>Приглашения</h2>
+      <button class="btn ghost" data-a="invitecreate">Пригласить по коду</button>
+    </div>
     <div class="org-list">${invites === null ? '<p class="mut">Не удалось загрузить приглашения</p>' : active.length ? active.map(i => `
       <article class="org-admin-card"><b>${esc(ROLE[i.role])}</b>
         <p class="mut">Использовано ${esc(i.used_count)} из ${esc(i.max_uses)} · до ${esc(sdate(i.expires_at))}</p>
