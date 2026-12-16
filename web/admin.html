@@ -763,7 +763,7 @@ function bindWebAccess(org,path,current) {
     </section>`;
     if (password) result.querySelector('button').onclick = async () => {
       try {
-        await copy(`https://sawmill.urmanit.ru\nЛесопилка: ${org.name}\nЛогин: ${username}\nПароль: ${password}`);
+        await copy(`${location.origin}\nЛесопилка: ${org.name}\nЛогин: ${username}\nПароль: ${password}`);
         if (current()) notice('Данные доступа скопированы');
       } catch {
         if (current()) notice('Не удалось скопировать данные доступа');
