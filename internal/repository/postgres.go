@@ -451,33 +451,54 @@ func (r *Repository) GetSales(ctx context.Context, orgID int64, limit, offset in
 	}
 	rows.Close()
 	for i := range sales {
-		items, err := r.db.Query(ctx, `
-			SELECT id, sale_id, board_id, position_number, count, volume_m3, price,
-				species, grade, height_mm, width_mm, length_mm, board_type
-			FROM sale_boards WHERE organization_id = $1 AND sale_id = $2 ORDER BY id`, orgID, sales[i].ID)
+		sales[i].Items, err = saleItems(ctx, r.db, orgID, sales[i].ID)
 		if err != nil {
 			return nil, err
 		}
-		sales[i].Items = make([]domain.SaleItem, 0)
-		for items.Next() {
-			var item domain.SaleItem
-			if err := items.Scan(&item.ID, &item.SaleID, &item.BoardID, &item.PositionNumber, &item.Count, &item.VolumeM3, &item.Price,
-				&item.Species, &item.Grade, &item.HeightMM, &item.WidthMM, &item.LengthMM, &item.BoardType); err != nil {
-				items.Close()
-				return nil, err
-			}
-			sales[i].Items = append(sales[i].Items, item)
-		}
-		if err := items.Err(); err != nil {
-			items.Close()
-			return nil, err
-		}
-		items.Close()
 	}
 	return sales, nil
 }
 
+// Показываем одну строку по каждой цене. Номер партии сохраняется только
+// если все части относятся к одной и той же складской позиции.
+func saleItems(ctx context.Context, db orderQuerier, orgID, saleID int64) ([]domain.SaleItem, error) {
+	rows, err := db.Query(ctx, `
+		SELECT MIN(id), sale_id,
+			CASE WHEN MIN(board_id) = MAX(board_id) THEN MIN(board_id) ELSE 0 END,
+			CASE WHEN MIN(board_id) = MAX(board_id) THEN MIN(position_number) ELSE 0 END,
+			SUM(count), SUM(volume_m3), price, species, grade, height_mm, width_mm, length_mm, board_type,
+			SUM(COALESCE(line_total, ROUND(price * volume_m3, 2)))
+		FROM sale_boards WHERE organization_id = $1 AND sale_id = $2
+		GROUP BY sale_id, board_type, species, grade, height_mm, width_mm, length_mm, price
+		ORDER BY MIN(id)`, orgID, saleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]domain.SaleItem, 0)
+	for rows.Next() {
+		var item domain.SaleItem
+		if err := rows.Scan(&item.ID, &item.SaleID, &item.BoardID, &item.PositionNumber, &item.Count, &item.VolumeM3, &item.Price,
+			&item.Species, &item.Grade, &item.HeightMM, &item.WidthMM, &item.LengthMM, &item.BoardType, &item.LineTotal); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
 func (r *Repository) CreateSale(ctx context.Context, orgID int64, sale *domain.Sale, items []domain.SaleItem) (*domain.Sale, error) {
+	request := make([]domain.OrderItem, len(items))
+	for i, b := range items {
+		request[i] = domain.OrderItem{
+			BoardID: b.BoardID, BoardType: b.BoardType, Species: b.Species, Grade: b.Grade,
+			HeightMM: b.HeightMM, WidthMM: b.WidthMM, LengthMM: b.LengthMM, Count: b.Count, Price: b.Price,
+		}
+	}
+	request, err := mergeCatalogItems(request)
+	if err != nil {
+		return nil, err
+	}
 	tx, err := r.beginNumberedWrite(ctx, orgID)
 	if err != nil {
 		return nil, err
@@ -486,7 +507,7 @@ func (r *Repository) CreateSale(ctx context.Context, orgID int64, sale *domain.S
 
 	sale.OrderID, sale.OrderNumber, sale.IsOrderSale = nil, 0, false
 	sale.FirewoodItems = nil // Дрова списываются только через завершение заказа.
-	if err := r.createSaleTx(ctx, tx, orgID, sale, items); err != nil {
+	if err := r.createSaleTx(ctx, tx, orgID, sale, request); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -497,38 +518,24 @@ func (r *Repository) CreateSale(ctx context.Context, orgID int64, sale *domain.S
 
 // createSaleTx проводит продажу внутри уже открытой транзакции (без Commit),
 // чтобы её можно было объединить с другими действиями, например с завершением заказа.
-func (r *Repository) createSaleTx(ctx context.Context, tx pgx.Tx, orgID int64, sale *domain.Sale, items []domain.SaleItem) error {
+func (r *Repository) createSaleTx(ctx context.Context, tx pgx.Tx, orgID int64, sale *domain.Sale, items []domain.OrderItem) error {
 	totals, err := newTradeTotals(sale.DeliveryPrice, sale.ExtraPrice, sale.FirewoodItems)
 	if err != nil {
 		return err
 	}
-	boardIDs := make([]int64, len(items))
-	for i := range items {
-		boardIDs[i] = items[i].BoardID
-	}
-	stocks, err := lockBoards(ctx, tx, orgID, boardIDs)
+	stock, err := lockBoards(ctx, tx, orgID, items)
 	if err != nil {
 		return err
 	}
+	var parts []salePart
 	for i := range items {
 		item := &items[i]
-		b := stocks[item.BoardID]
-		var expected *float64
-		if sale.OrderID != nil {
-			// Данные заказа уже считаны из БД, включая снимок товара.
-			expected = &item.VolumeM3
-		}
-		volume, err := takeBoard(b, item.Count, expected)
+		line, err := stock.allocate(item, sale.OrderID != nil)
 		if err != nil {
 			return err
 		}
-		if sale.OrderID == nil {
-			item.BoardType = b.BoardType
-			item.PositionNumber, item.Species, item.Grade = b.PositionNumber, b.Species, b.Grade
-			item.HeightMM, item.WidthMM, item.LengthMM = b.HeightMM, b.WidthMM, b.LengthMM
-		}
-		item.VolumeM3 = volume
-		if err := totals.add(item.Price, volume); err != nil {
+		parts = append(parts, line...)
+		if err := totals.add(item.Price, item.VolumeM3); err != nil {
 			return err
 		}
 	}
@@ -541,29 +548,15 @@ func (r *Repository) createSaleTx(ctx context.Context, tx pgx.Tx, orgID int64, s
 	if err != nil {
 		return err
 	}
-	// Одна запись остатка на доску. При нуле оставляем строку для внешних ключей.
-	for id, b := range stocks {
-		if _, err := tx.Exec(ctx, `UPDATE boards SET count = $2, volume_m3 = $3 WHERE organization_id = $1 AND id = $4`, orgID, b.Count, b.VolumeM3, id); err != nil {
+	if len(parts) != 0 {
+		if err := recordSaleParts(ctx, tx, orgID, sale.ID, parts); err != nil {
 			return err
 		}
 	}
-	const itemQuery = `
-		INSERT INTO sale_boards (organization_id, sale_id, board_id, count, volume_m3, price,
-			position_number, species, grade, height_mm, width_mm, length_mm, board_type)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-		RETURNING id`
-	for i := range items {
-		item := &items[i]
-		item.SaleID = sale.ID
-		err := tx.QueryRow(ctx, itemQuery, orgID, sale.ID, item.BoardID, item.Count, item.VolumeM3, item.Price,
-			item.PositionNumber, item.Species, item.Grade, item.HeightMM, item.WidthMM, item.LengthMM, item.BoardType).Scan(&item.ID)
-		if err != nil {
-			return err
-		}
+	if sale.OrderID == nil {
+		sale.Items, err = saleItems(ctx, tx, orgID, sale.ID)
 	}
-
-	sale.Items = items
-	return nil
+	return err
 }
 
 // CompleteOrder в ОДНОЙ транзакции: блокирует заказ, проводит продажу по его позициям
@@ -599,18 +592,10 @@ func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orde
 		return nil, ErrOrderClosed
 	}
 
-	o.Items, err = orderItems(ctx, tx, orgID, orderID)
+	// Для списания нужны исходные строки, а не сгруппированное представление накладной.
+	o.Items, err = orderItems(ctx, tx, orgID, orderID, false)
 	if err != nil {
 		return nil, err
-	}
-	saleItems := make([]domain.SaleItem, len(o.Items))
-	for i, it := range o.Items {
-		saleItems[i] = domain.SaleItem{
-			BoardID: it.BoardID, Count: it.Count, VolumeM3: it.VolumeM3, Price: it.Price,
-			PositionNumber: it.PositionNumber, Species: it.Species, Grade: it.Grade,
-			HeightMM: it.HeightMM, WidthMM: it.WidthMM, LengthMM: it.LengthMM,
-			BoardType: it.BoardType,
-		}
 	}
 	if err = lockFirewood(ctx, tx, orgID); err != nil {
 		return nil, err
@@ -625,7 +610,7 @@ func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orde
 		}
 		return nil, err
 	}
-	if len(saleItems) == 0 && len(fwItems) == 0 {
+	if len(o.Items) == 0 && len(fwItems) == 0 {
 		return nil, ErrOrderEmpty
 	}
 
@@ -638,7 +623,7 @@ func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orde
 		ExtraPrice:    o.ExtraPrice,
 		CreatedBy:     userID,
 	}
-	if err := r.createSaleTx(ctx, tx, orgID, sale, saleItems); err != nil {
+	if err := r.createSaleTx(ctx, tx, orgID, sale, o.Items); err != nil {
 		return nil, err
 	}
 
@@ -654,6 +639,10 @@ func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orde
 }
 
 func (r *Repository) CreateOrder(ctx context.Context, orgID int64, order *domain.Order, items []domain.OrderItem) (*domain.Order, error) {
+	items, err := mergeCatalogItems(items)
+	if err != nil {
+		return nil, err
+	}
 	tx, err := r.beginNumberedWrite(ctx, orgID)
 	if err != nil {
 		return nil, err
@@ -688,7 +677,7 @@ func createOrderTx(ctx context.Context, tx pgx.Tx, orgID int64, order *domain.Or
 		WHERE id = $1 RETURNING last_order_number`, orgID).Scan(&order.OrderNumber); err != nil {
 		return organizationError(err)
 	}
-	// Клиент и доски приходят по ID. Проверяем данные старых записей в той же транзакции.
+	// Проверяем данные старых записей в той же транзакции.
 	const orderQuery = `INSERT INTO orders (organization_id, order_number, master_id, contractor_id, notes, delivery_price, extra_price, status)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id, created_at, updated_at, COALESCE((SELECT name FROM contractors WHERE organization_id = $1 AND id = $4), '')`
@@ -702,32 +691,23 @@ func createOrderTx(ctx context.Context, tx pgx.Tx, orgID int64, order *domain.Or
 
 	const itemQuery = `INSERT INTO order_boards (organization_id, order_id, board_id, count, volume_m3, price,
 			position_number, species, grade, height_mm, width_mm, length_mm, board_type)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`
-	boardIDs := make([]int64, len(items))
-	for i := range items {
-		boardIDs[i] = items[i].BoardID
-	}
-	stocks, err := lockBoards(ctx, tx, orgID, boardIDs)
+		VALUES ($1, $2, NULLIF($3::bigint, 0), $4, $5, $6, NULLIF($7::bigint, 0), $8, $9, $10, $11, $12, $13) RETURNING id`
+	stock, err := lockBoards(ctx, tx, orgID, items)
 	if err != nil {
 		return err
 	}
 	for i := range items {
 		item := &items[i]
-		b := stocks[item.BoardID]
-		volume, err := takeBoard(b, item.Count, nil)
-		if err != nil {
+		if _, err := stock.allocate(item, false); err != nil {
 			return err
 		}
-		if err := domain.ValidatePDFText(b.Species, b.Grade); err != nil {
+		if err := domain.ValidatePDFText(item.Species, item.Grade); err != nil {
 			return err
 		}
-		if err := totals.add(item.Price, volume); err != nil {
+		if err := totals.add(item.Price, item.VolumeM3); err != nil {
 			return err
 		}
-		item.OrderID, item.VolumeM3 = order.ID, volume
-		item.BoardType = b.BoardType
-		item.PositionNumber, item.Species, item.Grade = b.PositionNumber, b.Species, b.Grade
-		item.HeightMM, item.WidthMM, item.LengthMM = b.HeightMM, b.WidthMM, b.LengthMM
+		item.OrderID = order.ID
 		if err := tx.QueryRow(ctx, itemQuery, orgID, order.ID, item.BoardID, item.Count, item.VolumeM3, item.Price,
 			item.PositionNumber, item.Species, item.Grade, item.HeightMM, item.WidthMM, item.LengthMM, item.BoardType).Scan(&item.ID); err != nil {
 			return err
@@ -1012,17 +992,27 @@ func (r *Repository) GetOrderByID(ctx context.Context, orgID int64, id int64) (*
 }
 
 func (r *Repository) GetOrderItems(ctx context.Context, orgID int64, orderID int64) ([]domain.OrderItem, error) {
-	return orderItems(ctx, r.db, orgID, orderID)
+	return orderItems(ctx, r.db, orgID, orderID, true)
 }
 
 type orderQuerier interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }
 
-func orderItems(ctx context.Context, db orderQuerier, orgID, orderID int64) ([]domain.OrderItem, error) {
-	const query = `SELECT id, order_id, board_id, position_number, count, volume_m3, price,
-		species, grade, height_mm, width_mm, length_mm, board_type
+func orderItems(ctx context.Context, db orderQuerier, orgID, orderID int64, grouped bool) ([]domain.OrderItem, error) {
+	query := `SELECT id, order_id, COALESCE(board_id, 0), COALESCE(position_number, 0), count, volume_m3, price,
+		species, grade, height_mm, width_mm, length_mm, board_type, ROUND(price * volume_m3, 2)
 		FROM order_boards WHERE organization_id = $1 AND order_id = $2 ORDER BY id`
+	if grouped {
+		query = `SELECT MIN(id), order_id,
+			CASE WHEN MIN(COALESCE(board_id, 0)) = MAX(board_id) THEN MIN(board_id) ELSE 0 END,
+			CASE WHEN MIN(COALESCE(board_id, 0)) = MAX(board_id) THEN MIN(position_number) ELSE 0 END,
+			SUM(count), SUM(volume_m3), price, species, grade, height_mm, width_mm, length_mm, board_type,
+			SUM(ROUND(price * volume_m3, 2))
+			FROM order_boards WHERE organization_id = $1 AND order_id = $2
+			GROUP BY order_id, board_type, species, grade, height_mm, width_mm, length_mm, price
+			ORDER BY MIN(id)`
+	}
 	rows, err := db.Query(ctx, query, orgID, orderID)
 	if err != nil {
 		return nil, err
@@ -1032,7 +1022,7 @@ func orderItems(ctx context.Context, db orderQuerier, orgID, orderID int64) ([]d
 	items := make([]domain.OrderItem, 0)
 	for rows.Next() {
 		var i domain.OrderItem
-		if err := rows.Scan(&i.ID, &i.OrderID, &i.BoardID, &i.PositionNumber, &i.Count, &i.VolumeM3, &i.Price, &i.Species, &i.Grade, &i.HeightMM, &i.WidthMM, &i.LengthMM, &i.BoardType); err != nil {
+		if err := rows.Scan(&i.ID, &i.OrderID, &i.BoardID, &i.PositionNumber, &i.Count, &i.VolumeM3, &i.Price, &i.Species, &i.Grade, &i.HeightMM, &i.WidthMM, &i.LengthMM, &i.BoardType, &i.LineTotal); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

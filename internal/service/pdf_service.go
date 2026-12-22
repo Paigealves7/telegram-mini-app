@@ -395,7 +395,14 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 			pdf.AddPage()
 			drawHeader()
 		}
-		lineCents := domain.LineCents(l.Price, l.VolumeM3)
+		// После объединения старых строк сумма уже округлённых копеек
+		// может отличаться от произведения цены на общий объём.
+		var lineCents int64
+		if l.LineTotal != nil {
+			lineCents = domain.Cents(*l.LineTotal)
+		} else {
+			lineCents = domain.LineCents(l.Price, l.VolumeM3)
+		}
 		totalLitres += domain.Litres(l.VolumeM3)
 		totalCents += lineCents
 

@@ -36,11 +36,11 @@ func (h *SalesHandler) GetList(w http.ResponseWriter, r *http.Request) {
 }
 
 type CreateSaleRequest struct {
-	ContractorID  int64             `json:"contractor_id" validate:"required,gt=0"`
-	TruckNumber   string            `json:"truck_number" validate:"required,max=20"`
-	DeliveryPrice float64           `json:"delivery_price" validate:"gte=0"`
-	ExtraPrice    float64           `json:"extra_price" validate:"gte=0"`
-	Items         []domain.SaleItem `json:"items" validate:"required,min=1,dive"`
+	ContractorID  int64              `json:"contractor_id" validate:"required,gt=0"`
+	TruckNumber   string             `json:"truck_number" validate:"required,max=20"`
+	DeliveryPrice float64            `json:"delivery_price" validate:"gte=0"`
+	ExtraPrice    float64            `json:"extra_price" validate:"gte=0"`
+	Items         []boardItemRequest `json:"items" validate:"required,min=1,dive"`
 }
 
 func (h *SalesHandler) CreateSale(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +54,9 @@ func (h *SalesHandler) CreateSale(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !validateBoardItems(w, req.Items) {
+		return
+	}
 	if err := Validate.Struct(req); err != nil {
 		http.Error(w, validationMessage(err), http.StatusBadRequest)
 		return
@@ -74,7 +77,14 @@ func (h *SalesHandler) CreateSale(w http.ResponseWriter, r *http.Request) {
 		CreatedBy:     claims.UserID,
 	}
 
-	result, err := h.service.CreateSale(r.Context(), orgID, sale, req.Items)
+	items := make([]domain.SaleItem, len(req.Items))
+	for i, b := range req.Items {
+		items[i] = domain.SaleItem{
+			BoardID: b.BoardID, Count: b.Count, Price: b.Price, BoardType: b.BoardType,
+			Species: b.Species, Grade: b.Grade, HeightMM: b.HeightMM, WidthMM: b.WidthMM, LengthMM: b.LengthMM,
+		}
+	}
+	result, err := h.service.CreateSale(r.Context(), orgID, sale, items)
 	if err != nil {
 		respondError(w, r, "не удалось провести продажу", err)
 		return

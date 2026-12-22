@@ -225,19 +225,20 @@ func sawingYield(rawLitres, boardLitres int64) (wasteM3, percent float64) {
 }
 
 type SaleItem struct {
-	PositionNumber int64   `json:"position_number,omitempty"`
-	ID             int64   `json:"id"`
-	SaleID         int64   `json:"sale_id"`
-	BoardID        int64   `json:"board_id" validate:"required,gt=0"`
-	Count          int     `json:"count" validate:"required,gt=0"`
-	Price          float64 `json:"price" validate:"gte=0"`
-	VolumeM3       float64 `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
-	BoardType      string  `json:"board_type"`
-	Species        string  `json:"species,omitempty"`
-	Grade          string  `json:"grade,omitempty"`
-	HeightMM       int     `json:"height_mm,omitempty"`
-	WidthMM        int     `json:"width_mm,omitempty"`
-	LengthMM       int     `json:"length_mm,omitempty"`
+	PositionNumber int64    `json:"position_number,omitempty"`
+	ID             int64    `json:"id"`
+	SaleID         int64    `json:"sale_id"`
+	BoardID        int64    `json:"board_id,omitempty" validate:"omitempty,gt=0"`
+	LineTotal      *float64 `json:"line_total,omitempty"` // сумма по данным сервера с учётом округления частей
+	Count          int      `json:"count" validate:"required,gt=0"`
+	Price          float64  `json:"price" validate:"gte=0"`
+	VolumeM3       float64  `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
+	BoardType      string   `json:"board_type"`
+	Species        string   `json:"species,omitempty"`
+	Grade          string   `json:"grade,omitempty"`
+	HeightMM       int      `json:"height_mm,omitempty"`
+	WidthMM        int      `json:"width_mm,omitempty"`
+	LengthMM       int      `json:"length_mm,omitempty"`
 }
 
 type Sale struct {
@@ -268,19 +269,20 @@ const (
 )
 
 type OrderItem struct {
-	PositionNumber int64   `json:"position_number,omitempty"`
-	BoardType      string  `json:"board_type"`
-	Species        string  `json:"species"`
-	Grade          string  `json:"grade"`
-	HeightMM       int     `json:"height_mm"`
-	WidthMM        int     `json:"width_mm"`
-	LengthMM       int     `json:"length_mm"`
-	ID             int64   `json:"id"`
-	OrderID        int64   `json:"order_id"`
-	BoardID        int64   `json:"board_id" validate:"required,gt=0"`
-	Count          int     `json:"count" validate:"required,gt=0"`
-	VolumeM3       float64 `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
-	Price          float64 `json:"price" validate:"gte=0"`
+	PositionNumber int64    `json:"position_number,omitempty"`
+	BoardType      string   `json:"board_type"`
+	Species        string   `json:"species"`
+	Grade          string   `json:"grade"`
+	HeightMM       int      `json:"height_mm"`
+	WidthMM        int      `json:"width_mm"`
+	LengthMM       int      `json:"length_mm"`
+	ID             int64    `json:"id"`
+	OrderID        int64    `json:"order_id"`
+	BoardID        int64    `json:"board_id,omitempty" validate:"omitempty,gt=0"`
+	LineTotal      *float64 `json:"line_total,omitempty"` // сумма исходных строк при группировке
+	Count          int      `json:"count" validate:"required,gt=0"`
+	VolumeM3       float64  `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
+	Price          float64  `json:"price" validate:"gte=0"`
 }
 
 type Order struct {

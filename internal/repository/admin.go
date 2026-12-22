@@ -212,7 +212,7 @@ func reverseSale(ctx context.Context, tx pgx.Tx, orgID int64, id int64) error {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE boards b SET count=b.count+s.count, volume_m3=b.volume_m3+s.volume
-		FROM (SELECT board_id, SUM(count) AS count, SUM(volume_m3) AS volume
+		FROM (SELECT board_id, SUM(count) AS count, SUM(COALESCE(stock_volume_m3, volume_m3)) AS volume
 		      FROM sale_boards WHERE organization_id = $1 AND sale_id=$2 GROUP BY board_id) s WHERE b.organization_id = $1 AND b.id=s.board_id`, orgID, id); err != nil {
 		return err
 	}

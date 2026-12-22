@@ -30,7 +30,7 @@ type CreateOrderRequest struct {
 	Notes         string                     `json:"notes" validate:"max=1000"`
 	DeliveryPrice float64                    `json:"delivery_price" validate:"gte=0"`
 	ExtraPrice    float64                    `json:"extra_price" validate:"gte=0"`
-	Items         []domain.OrderItem         `json:"items" validate:"max=100,dive"`
+	Items         []boardItemRequest         `json:"items" validate:"max=100,dive"`
 }
 
 func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
@@ -50,13 +50,8 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !validPDFText(w, req.Notes) {
+	if !validPDFText(w, req.Notes) || !validateBoardItems(w, req.Items) {
 		return
-	}
-	for _, item := range req.Items {
-		if !validPDFText(w, item.Species, item.Grade) {
-			return
-		}
 	}
 	for _, item := range req.FirewoodItems {
 		if !validPDFText(w, string(item.Kind)) {
@@ -88,7 +83,14 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		Status:        domain.OrderStatusNew,
 	}
 
-	result, err := h.service.CreateOrder(r.Context(), orgID, order, req.Items)
+	items := make([]domain.OrderItem, len(req.Items))
+	for i, b := range req.Items {
+		items[i] = domain.OrderItem{
+			BoardID: b.BoardID, Count: b.Count, Price: b.Price, BoardType: b.BoardType,
+			Species: b.Species, Grade: b.Grade, HeightMM: b.HeightMM, WidthMM: b.WidthMM, LengthMM: b.LengthMM,
+		}
+	}
+	result, err := h.service.CreateOrder(r.Context(), orgID, order, items)
 	if err != nil {
 		respondError(w, r, "не удалось создать заказ", err)
 		return
@@ -177,7 +179,10 @@ func (h *OrderHandler) CompleteOrder(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, repository.ErrOrderNotFound):
 			status = http.StatusNotFound
-		case errors.Is(err, repository.ErrOrderClosed), errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrStockChanged):
+		case errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrStockChanged):
+			http.Error(w, err.Error()+". Пересчитайте заказ перед завершением.", http.StatusConflict)
+			return
+		case errors.Is(err, repository.ErrOrderClosed):
 			status = http.StatusConflict
 		case errors.Is(err, repository.ErrOrderEmpty), errors.Is(err, repository.ErrBoardNotFound), errors.Is(err, repository.ErrInvalidAmount):
 			status = http.StatusBadRequest

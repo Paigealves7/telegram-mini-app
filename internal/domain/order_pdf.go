@@ -15,4 +15,5 @@ type OrderLine struct {
 	Count          int64
 	VolumeM3       float64
 	Price          float64
+	LineTotal      *float64
 }

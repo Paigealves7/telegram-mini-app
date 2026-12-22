@@ -73,14 +73,16 @@ func TestOrderAccounting(t *testing.T) {
 	check(err)
 	s := sales[0]
 	if s.OrderID == nil || *s.OrderID != o.ID || s.TotalPrice != total || s.TotalVolume != .026 ||
-		len(s.Items) != 2 || s.Items[0].Grade != "А" || s.Items[1].VolumeM3 != .008 ||
+		len(s.Items) != 1 || s.Items[0].Grade != "А" || s.Items[0].VolumeM3 != .017 || s.Items[0].Count != 2 ||
+		s.Items[0].LineTotal == nil || *s.Items[0].LineTotal != 209.87 ||
 		len(s.FirewoodItems) != 1 || s.FirewoodItems[0] != o.FirewoodItems[0] {
 		t.Fatalf("журнал продаж: %+v", s)
 	}
 	lines, err := r.GetOrderLines(ctx, 1, o.ID)
 	check(err)
-	if len(lines) != 3 || lines[0].Species != b.Species || lines[0].PositionNumber != b.PositionNumber ||
-		lines[0].Grade != "А" || lines[0].VolumeM3 != .009 || lines[1].VolumeM3 != .008 || lines[2].FirewoodKind != "split" {
+	if len(lines) != 2 || lines[0].Species != b.Species || lines[0].PositionNumber != b.PositionNumber ||
+		lines[0].Grade != "А" || lines[0].VolumeM3 != .017 || lines[0].Count != 2 || lines[1].FirewoodKind != "split" ||
+		lines[0].LineTotal == nil || *lines[0].LineTotal != 209.87 {
 		t.Fatalf("строки накладной: %+v", lines)
 	}
 	debts, err := r.GetDebts(ctx, 1)
@@ -181,17 +183,19 @@ func TestEdgedBoardAdjustmentUsesGeometry(t *testing.T) {
 func TestBoardSnapshotsMigration(t *testing.T) {
 	ctx, r, check, exec := stockTestDB(t)
 	check(r.SeedDemoData(ctx, 1, 2))
-	migrate := func(direction string) {
-		sql, err := os.ReadFile("../../migrations/000019_board_snapshots." + direction + ".sql")
+	migrate := func(name string) {
+		sql, err := os.ReadFile("../../migrations/" + name + ".sql")
 		check(err)
 		exec(string(sql))
 	}
-	migrate("down")
-	migrate("down")
+	migrate("000021_board_catalog.down")
+	migrate("000019_board_snapshots.down")
+	migrate("000019_board_snapshots.down")
 	exec("UPDATE boards SET volume_m3=0 WHERE organization_id=1 AND position_number=1")
-	migrate("up")
+	migrate("000019_board_snapshots.up")
 	exec("UPDATE boards SET grade='новый' WHERE organization_id=1")
-	migrate("up")
+	migrate("000019_board_snapshots.up")
+	migrate("000021_board_catalog.up")
 	sales, err := r.GetSales(ctx, 1, 10, 0)
 	check(err)
 	lines, err := r.GetOrderLines(ctx, 1, *sales[0].OrderID)

@@ -55,7 +55,7 @@ func (r *Repository) GetOrderLines(ctx context.Context, orgID int64, orderID int
 		lines = append(lines, domain.OrderLine{
 			BoardID: b.BoardID, PositionNumber: b.PositionNumber, Species: b.Species, Grade: b.Grade, BoardType: b.BoardType,
 			HeightMM: int64(b.HeightMM), WidthMM: int64(b.WidthMM), LengthMM: int64(b.LengthMM),
-			Count: int64(b.Count), VolumeM3: b.VolumeM3, Price: b.Price,
+			Count: int64(b.Count), VolumeM3: b.VolumeM3, Price: b.Price, LineTotal: b.LineTotal,
 		})
 	}
 	for _, f := range firewood {

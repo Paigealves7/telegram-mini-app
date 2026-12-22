@@ -33,6 +33,41 @@ func TestRenderLegacyOrderPDF(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	checkPDFPage(t, data, map[string]int{
+		"Ответственный:": 1, "Иван Фёдоров": 2, "foreman": 0, "@": 0,
+		"Сосна": 1, "сорт А": 1, "Погрузка": 1, "Клиент": 1, "ИНН 123": 3,
+		"111,11": 2, "211,11": 2, "211,10": 1, "11 копеек": 1,
+	})
+}
+
+func TestRenderCatalogOrderPDF(t *testing.T) {
+	dir := findFontDir()
+	if dir == "" {
+		t.Skip("шрифты DejaVu не найдены (задайте PDF_FONT_DIR)")
+	}
+	s := &PDFService{}
+	s.initFonts(dir)
+	if s.active == nil {
+		t.Fatal(s.fontErr)
+	}
+	// Дважды по 9 л и 111,11 ₽. Повторный расчёт по 18 л потерял бы копейку.
+	total := 222.22
+	lines := []domain.OrderLine{{
+		BoardType: domain.BoardTypeUnedged, Species: "Ольха", Grade: "2",
+		HeightMM: 25, LengthMM: 3400, Count: 2, VolumeM3: .018, Price: 12345, LineTotal: &total,
+	}}
+	data, err := s.renderWith(s.active, sampleOrder(), lines, "Клиент", "Мастер", .01, "Склад", "ИНН 123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkPDFPage(t, data, map[string]int{
+		"Необрезная": 1, "Ольха": 1, "сорт 2": 1, "№0": 0,
+		"222,21": 0, "222,22": 2, "322,22": 2, "322,21": 1, "22 копейки": 1,
+	})
+}
+
+func checkPDFPage(t *testing.T, data []byte, occurrences map[string]int) {
+	t.Helper()
 	// Ищем только в потоке первой страницы, исключая двоичные файлы шрифтов.
 	_, tail, ok := bytes.Cut(data, []byte("stream\n"))
 	if !ok {
@@ -48,11 +83,7 @@ func TestRenderLegacyOrderPDF(t *testing.T) {
 		t.Fatal(err)
 	}
 	// fpdf записывает текст страницы в UTF-16BE.
-	for text, want := range map[string]int{
-		"Ответственный:": 1, "Иван Фёдоров": 2, "foreman": 0, "@": 0,
-		"Сосна": 1, "сорт А": 1, "Погрузка": 1, "Клиент": 1, "ИНН 123": 3,
-		"111,11": 2, "211,11": 2, "211,10": 1, "11 копеек": 1,
-	} {
+	for text, want := range occurrences {
 		var encoded bytes.Buffer
 		if err := binary.Write(&encoded, binary.BigEndian, utf16.Encode([]rune(text))); err != nil {
 			t.Fatal(err)

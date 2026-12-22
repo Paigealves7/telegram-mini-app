@@ -911,6 +911,118 @@ body.noauth #subscription-banner:not([hidden]){display:none}
  :is([data-form-row="receiptboard"],[data-form-row="sawnboard"]) .fld.half :is(input,select){padding-inline:8px}
 }
 @media(max-width:359px){:is([data-form-row="receiptboard"],[data-form-row="sawnboard"],#sawing-stock) .fld.half{grid-column:span 2}}
+/* Каталог и корзина */
+#sheet:not(.on){pointer-events:none}
+#sheet:not(.on) .panel{transition-duration:160ms}
+#sheet:not(.on) .scrim{transition-duration:160ms}
+@media(max-width:480px){
+ #osum .tots.wide-total,.tots.wide-total{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tots.wide-total .tt:last-child{grid-column:1/-1!important;min-height:0;flex-direction:row;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+ .tots.wide-total .tt:last-child .tt-v{margin:0}
+}
+#order-builder,.order-cart,.order-picker,#catalog,#cart-editor,#order-totals,.board-heading{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#order-builder{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#order-builder .fgrid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+#order-builder .fld{margin:0}
+#order-builder .hint,.cart-return .hint,#order-builder .form-error{font-size:13px;line-height:1.45}
+#order-builder .order-client{align-self:start}
+#order-builder .order-options{gap:12px}
+#order-builder .order-options label{font-size:13px}
+#order-builder .order-options .num input{padding:0 2px}
+#order-builder .order-options .num button{width:30px}
+#catalog,#cart-editor,.cart-shortage,.cart-return{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#catalog,#cart-editor{scroll-margin:12px 0 150px}
+.cart-title,.board-heading,.catalog-balance,.cart-price,.cart-value{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.cart-title b{font-size:16px;font-weight:600}
+.cart-title .lnk,.cart-return .lnk{padding:0;min-height:42px;width:fit-content}
+.cart-title .chip,#cart-editor .chip{min-height:42px;background:var(--s2);border:1px solid var(--line2);color:var(--t1);font-weight:600}
+#catalog .srch{margin:0;border-radius:14px;height:46px;padding:0 12px;font-size:14px}
+#catalog .srch:focus-within{border-color:var(--t2)}
+.catalog-grades,.catalog-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.catalog-grades button{min-width:0;min-height:42px;padding:2px 0;border-radius:12px;border:1px solid var(--line2);background:var(--s1);font-size:14px;font-weight:500;white-space:nowrap}
+.catalog-grades button[aria-pressed=true]{background:var(--wood);color:var(--ink)}
+.catalog-filters{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#catalog .sel select{padding:0 30px 0 12px!important;font-size:14px;height:44px;border-radius:12px}
+#catalog .sel::after{right:14px}
+#catalog-list,#order-builder .form-rows{display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr);scrollbar-width:thin}
+#catalog-list{max-height:39dvh;overflow-y:auto;padding:2px}
+#order-builder .form-rows{margin:10px 0 12px}
+.catalog-item,.cart-line{display:grid;gap:9px;width:100%;min-width:0;text-align:left;padding:12px 14px;border:1px solid var(--line2);border-radius:16px;background:var(--s1)}
+.catalog-item:focus-visible,.cart-line:focus-visible{outline-offset:-2px}
+.board-heading>span:first-child{min-width:0}
+.board-heading strong,.cart-line strong{font-size:16px;font-weight:600}
+.board-heading small{display:block;color:var(--t2);font-size:13px;line-height:1.35;margin-top:3px}
+.grade-badge{display:inline-grid;place-items:center;flex:none;min-height:34px;padding:4px 11px;background:var(--s3);color:var(--t1);font-size:15px;line-height:1.15;font-weight:700;border-radius:11px;max-width:45%;overflow-wrap:anywhere}
+.grade-badge[data-grade="1"]{color:#073525;background:#88ebc5}
+.grade-badge[data-grade="2"]{color:#35205d;background:#ccb5ff}
+.grade-badge[data-grade="3"]{color:#512300;background:#ffbc76}
+html[data-t="light"] .grade-badge[data-grade="1"]{background:#087550;color:white}
+html[data-t="light"] .grade-badge[data-grade="2"]{background:#693db2;color:white}
+html[data-t="light"] .grade-badge[data-grade="3"]{background:#ac4900;color:white}
+.catalog-balance,.cart-price{flex-wrap:wrap;font-size:14px;gap:2px 8px}
+.catalog-balance{font-weight:600}
+.catalog-balance small,.cart-price,#cart-count{font-size:13px;color:var(--t2);font-weight:400}
+.cart-price b{font-size:15px;color:var(--t1);white-space:nowrap}
+.cart-line .grade-badge{min-height:29px;font-size:14px}
+.cart-line{gap:5px;padding:10px 12px}
+.cart-line .board-heading strong,.cart-line>strong{font-size:14px}
+.cart-value{margin:6px 0;flex-wrap:wrap;font-size:18px}
+.cart-value b{font-size:22px}
+#cart-editor .fgrid{gap:12px}
+#cart-editor .num input{font-size:18px}
+#cart-editor .fld:has([data-a="cartall"]){display:grid;align-items:center;gap:6px;grid-template-columns:minmax(0,1fr) auto}
+#cart-editor .fld:has([data-a="cartall"]) label{grid-column:1/-1;margin:0}
+#cart-editor .chip{padding-inline:10px}
+#cart-editor .lnk.form-error{color:var(--err)}
+#order-builder #pv{margin:0;padding:0 0 18px;border:0;gap:10px}
+#order-builder #pv:empty,#order-totals:empty{display:none}
+.cart-shortage{padding:12px 10px;border-radius:16px;border:1px solid var(--warn);font-size:13px;line-height:1.45;background:var(--s1)}
+.cart-shortage strong{color:var(--warn);font-size:15px}
+.cart-shortage small{color:var(--t2);font-size:13px}
+.cart-shortage .btn{min-height:44px;padding:8px;font-size:14px;border-radius:12px}
+.cart-return{margin:0 0 12px;gap:4px}
+.board-batches summary{padding:12px 0;cursor:pointer;font-size:15px;font-weight:600}
+.board-batches .li{width:100%;margin-inline:0}
+#order-totals{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;align-items:center}
+#order-totals span{font-size:12px;color:var(--t2)}
+#order-totals b{display:block;font-weight:600;color:var(--t1);white-space:nowrap;font-size:16px;line-height:1.4}
+#order-totals span:last-child{text-align:right}
+#order-totals span:last-child b{font-size:19px}
+body:is([data-view="order"],[data-active-form="order"]) .act{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--glass);border-top:1px solid var(--line2);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+#order-totals{flex:1 1 270px;max-width:100%}
+body[data-view="order"] .act{padding:10px 16px calc(var(--bot) + 10px)}
+body[data-view="order"] #view{padding-bottom:calc(var(--bot) + 172px)}
+#order-builder button,.board-batches button{transition:transform 100ms var(--ease)}
+#order-builder button:active,.board-batches button:active{transform:scale(.97)}
+@media(hover:hover){.catalog-item:hover,.cart-line:hover,.catalog-grades button[aria-pressed=false]:hover{border-color:var(--t2);background:var(--s2)}}
+@media(max-width:767px){
+ #order-builder:has(#cart-editor:not([hidden])) :is(.order-client,.order-cart){display:none}
+ #order-builder .order-cart{border-top:1px solid var(--line);padding-top:16px}
+ #order-builder .order-cart .form-row-tools .btn{min-height:44px}
+}
+@media(max-width:374px){
+ .catalog-grades button{font-size:13px}
+ #catalog .sel select,.cart-title .lnk,#cart-editor .chip{font-size:12px}
+ #catalog .srch input{font-size:13px}
+ #cart-editor .num button{width:36px}
+ #order-totals b{font-size:14px}
+ #order-totals span:last-child b{font-size:16px}
+}
+@media(min-width:768px){
+ body[data-active-form="order"] #sheet .panel:has(#order-builder){max-width:912px;max-height:92dvh;padding-top:18px}
+ #order-builder{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:18px 24px;padding-bottom:16px}
+ .order-picker{grid-column:1;grid-row:1/3;min-width:0;border-right:1px solid var(--line2);padding-right:22px}
+ .order-client,.order-cart{grid-column:2}
+ #order-builder .order-client label{font-size:14px}
+ #catalog-list{max-height:clamp(170px,41dvh,480px)}
+ #order-builder .form-rows{max-height:clamp(140px,30dvh,340px);overflow-y:auto}
+ body[data-active-form="order"] .act{gap:24px;padding-block:16px}
+ body[data-active-form="order"] #ok{max-width:260px;min-height:48px;font-size:15px}
+ #order-builder .form-row-tools{display:none}
+}
+html.lite #order-builder button,html.lite .board-batches button{transition:none;transform:none}
+@media(prefers-reduced-motion:reduce){#order-builder button,.board-batches button{transition:none;transform:none!important}}
+
 </style>
 </head>
 <body class="noauth">
@@ -921,7 +1033,7 @@ body.noauth #subscription-banner:not([hidden]){display:none}
 </header>
 <div id="workspace"><div id="subscription-banner" role="status" hidden></div><main id="view"></main></div>
 <nav class="tabs" id="tabs" aria-label="Разделы"></nav>
-<div class="act"><button class="btn" id="ok" data-a="ok"></button></div>
+<div class="act"><div id="order-totals" aria-live="polite"></div><button class="btn" id="ok" data-a="ok"></button></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="scrim" data-a="no"></div><div class="panel"><div class="grab"></div><div class="inspector-heading"><span>Детали и действия</span><button data-a="no" aria-label="Закрыть панель">×</button></div><div class="inspector-empty"><span>Выберите объект</span><p>Откройте заказ или позицию склада, чтобы увидеть детали и доступные действия.</p></div><div id="sb"></div></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -1290,7 +1402,8 @@ function settle(v) {
     if(sheetSnapshot && (!v || dockOrigin !== null)) { $('#sb').replaceChildren(sheetSnapshot); sheetSnapshot=null; }
     else { sheetSnapshot=null; closeSheet(); }
     r(v);
-  } else closeSheet();
+  } else if (!v && cartState()?.edit) closeCartEditor();
+  else if (!resumeOrder()) closeSheet();
 }
 /* ---------- навигация ---------- */
 const TABS = ['home', 'stock', 'orders', 'journal', 'stats'];
@@ -1330,7 +1443,14 @@ function go(v, p) {
   if (TABS.includes(v)) { S.tab = v; S.stack = []; } else S.stack.push(S.cur);
   show(v, p);
 }
-function back() { if(S.cur==='stats'){go('home');return;} if(dockOrigin!==null){ const origin=dockOrigin; closeSheet(); show(origin); return; } show(S.stack.pop() || S.tab); }
+function back() {
+  if (ASK) return settle(false);
+  if (cartState()?.edit) return closeCartEditor();
+  if (resumeOrder()) return;
+  if(dockOrigin!==null){ const origin=dockOrigin; closeSheet(); show(origin); return; }
+  if(S.cur==='stats'){go('home');return;}
+  show(S.stack.pop() || S.tab);
+}
 function show(v, p) {
   if(ASK) settle(false);
   closeSheet();
@@ -1339,6 +1459,7 @@ function show(v, p) {
   S.cur = v;
   document.body.dataset.view = v;
   const f = FORMS[v], sub = !!f || v === 'stats' || v === 'profile' || v === 'staff' || v === 'cons' || v === 'adjlog' || v === 'receipts';
+  if (!f) { FK = null; formParams = {}; }
   document.body.classList.toggle('form', !!f);
   document.body.classList.toggle('sub', sub);
   if (v === 'home') $('#title').innerHTML = `<span class="home-section-title">Главная</span>${orgIdentity(true)}`;
@@ -1411,7 +1532,14 @@ const oDue = o => Math.max(cents(osum(o)) - cents(oPaid(o)), 0) / 100;
 const payTxt = o => { const t = osum(o); if (t <= 0 || o.status === 'canceled') return ''; return oDue(o) === 0 ? 'оплачен' : oPaid(o) > 0 ? 'долг ' + fmt(oDue(o), 2) + ' ₽' : 'не оплачен'; };
 const onum = o => o?.order_number || '—';
 const orderNumberFor = id => onum(D.orders.find(o => o.id == id) || D.debts.find(o => o.order_id == id));
-const orderContents = o => [...(o.items || []).map(p => `${p.height_mm ? boardLabel(p) : p.position_number ? 'Доски · позиция №' + p.position_number : 'Доски'} — ${fmt(p.count,0)} шт${p.volume_m3 != null ? ' · '+fmt(p.volume_m3,3)+' м³' : ''}`), ...(o.firewood_items || []).map(p=>`${FW_NAMES[p.kind] || 'Дрова'} — ${fmt(p.volume_m3,3)} м³`)];
+function soldBoardLine(p) {
+  const label = p.height_mm ? boardLabel(p) : p.position_number ? 'Доски · позиция №' + p.position_number : 'Доски';
+  const price = cents(p.price), litres = fixedUnits(p.volume_m3,3);
+  const amount = p.line_total ?? (Number.isFinite(price) && Number.isFinite(litres) ? Number(lineCents(price,litres)) / 100 : null);
+  return `${label} — ${fmt(p.count,0)} шт` + (p.volume_m3 != null ? ` · ${fmt(p.volume_m3,3)} м³` : '') +
+    (amount != null ? ` × ${fmt(p.price,2)} ₽/м³ = ${fmt(amount,2)} ₽` : '');
+}
+const orderContents = o => [...(o.items || []).map(soldBoardLine), ...(o.firewood_items || []).map(p=>`${FW_NAMES[p.kind] || 'Дрова'} — ${fmt(p.volume_m3,3)} м³`)];
 const oRow = o => { const t = osum(o), paid=oPaid(o), contents=orderContents(o); if(o.status==='completed' && oDue(o)===0) return `<button class="order-card order-compact" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))} · ${esc(sdate(o.created_at))}</b><small>${esc(D.con[o.contractor_id]||'Клиент не указан')}</small></span><span class="compact-total"><b>${fmt(t,2)} ₽</b><small>✓ Оплачен</small></span><span class="compact-content">${esc(contents.join('; '))}</span></button>`; return `<article class="order-card">
 <button class="order-head" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))}</b><small>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</small></span>${stl(o.status)}</button>
 ${contents.length ? `<div class="order-content">${contents.map(x=>`<span>${esc(x)}</span>`).join('')}</div>` : ''}
@@ -1422,7 +1550,10 @@ ${contents.length ? `<div class="order-content">${contents.map(x=>`<span>${esc(x
 const pl = (n, f) => { n = Math.abs(n) % 100; const k = n % 10; return n > 10 && n < 20 ? f[2] : k > 1 && k < 5 ? f[1] : k === 1 ? f[0] : f[2]; };
 const fmtR = n => fmt(n, 2);
 const tot = (a, f) => a.reduce((x, y) => x + (+f(y) || 0), 0);
-const tots = a => `<div class="tots" style="--n:${a.length}">${a.map(([l, v]) => `<div class="tt"><span class="tt-l">${l}</span><b class="tt-v">${v}</b></div>`).join('')}</div>`;
+function tots(a) {
+  const wide = a.length === 3 && a[2][0].includes('₽') && String(a[2][1]).length > 5;
+  return `<div class="tots${wide ? ' wide-total' : ''}" style="--n:${a.length}">${a.map(([l, v]) => `<div class="tt"><span class="tt-l">${l}</span><b class="tt-v">${v}</b></div>`).join('')}</div>`;
+}
 const LOW_STOCK_PCS = 20; // порог «мало на складе»: остаток позиции, шт
 const lowTag = t => `<span class="tag">${t}</span>`;
 const when = s => {
@@ -1565,13 +1696,9 @@ function jProduction(ops) {
   }) : none('Распилов пока нет');
 }
 function jSales(sales) {
-  const nm = b => {
-    if (!b.height_mm) return b.position_number ? 'Позиция №' + b.position_number : 'Доски';
-    return [b.position_number && '№' + b.position_number, b.species, boardTitle(b), lenM(b.length_mm), b.grade && 'сорт ' + b.grade].filter(Boolean).join(' · ');
-  };
   return sales.length ? tots([['Продаж', sales.length], ['Объём, м³', fmt(sum(sales, 'total_volume'), 3)], ['Сумма, ₽', fmtR(moneySum(sales, s => s.total_price))]]) + byDay(sales, x => x.created_at, x => journalCard('sale', x, `Продажа №${x.sale_number}`,
     [D.con[x.contractor_id] || 'Клиент не указан', x.truck_number && 'машина ' + x.truck_number, x.order_number && 'заказ №' + x.order_number].filter(Boolean).join(', '), `${fmt(x.total_price, 2)} ₽`, `${fmt(x.total_volume, 3)} м³`,
-    [...(x.items || []).map(i => `${nm(i)}: ${fmt(i.count, 0)} шт, ${fmt(i.volume_m3, 3)} м³`), ...(x.firewood_items || []).map(i => `Дрова · ${FW_NAMES[i.kind] || i.kind}: ${fmt(i.volume_m3, 3)} м³ × ${fmt(i.price, 2)} ₽/м³`), ...(+x.delivery_price > 0 ? ['Доставка ' + fmt(x.delivery_price, 2) + ' ₽'] : []), ...(+x.extra_price > 0 ? ['Услуги ' + fmt(x.extra_price, 2) + ' ₽'] : [])])
+    [...(x.items || []).map(soldBoardLine), ...(x.firewood_items || []).map(i => `Дрова · ${FW_NAMES[i.kind] || i.kind}: ${fmt(i.volume_m3, 3)} м³ × ${fmt(i.price, 2)} ₽/м³`), ...(+x.delivery_price > 0 ? ['Доставка ' + fmt(x.delivery_price, 2) + ' ₽'] : []), ...(+x.extra_price > 0 ? ['Услуги ' + fmt(x.extra_price, 2) + ' ₽'] : [])])
   ) : none('Продаж пока нет');
 }
 function vJournal() {
@@ -1704,7 +1831,23 @@ const skey = x => {
   return k;
 };
 let DEB;
-const boardGroupKey = x => JSON.stringify([x.board_type || 'edged',x.species,x.height_mm,x.width_mm,x.length_mm,x.grade]);
+const boardGroupKey = x => JSON.stringify([x.board_type || 'edged',x.species,x.height_mm,x.width_mm || 0,x.length_mm,x.grade || '']);
+function boardSpec({board_type, species, height_mm, width_mm, length_mm, grade}) {
+  return {board_type: board_type || 'edged', species, height_mm, width_mm: width_mm || 0, length_mm, grade: grade || ''};
+}
+function groupBoards(items = D.boards) {
+  const groups = new Map();
+  for (const x of items) {
+    const key = boardGroupKey(x);
+    if (!groups.has(key)) groups.set(key, {...x, count:0, volume_m3:0, batches:[]});
+    const g = groups.get(key);
+    g.count += x.count;
+    g.volume_m3 += x.volume_m3;
+    g.batches.push(x);
+  }
+  for (const g of groups.values()) g.batches.sort((a,b) => a.id - b.id);
+  return groups;
+}
 const logGroupKey = x => JSON.stringify([x.arrival_id, x.species, x.length_mm]);
 const logGroupTitle = x => `Партия №${x.batch_number} · ${x.species || 'Порода не указана'} · ${lenM(x.length_mm)}`;
 function groupLogs(items = D.logs, keyFor = logGroupKey) {
@@ -1757,13 +1900,7 @@ function stockList() {
   if (t === 'logs') {
     list = [...groupLogs(list).values()].sort((a, b) => b.volume_m3 - a.volume_m3);
   } else {
-    const groups = new Map();
-    list.forEach(x=>{
-      const key=boardGroupKey(x);
-      if(!groups.has(key)) groups.set(key,{...x,count:0,volume_m3:0,batches:[]});
-      const g=groups.get(key);g.count+=+x.count||0;g.volume_m3+=+x.volume_m3||0;g.batches.push(x);
-    });
-    list=[...groups.values()].sort((a,b)=>b.volume_m3-a.volume_m3);
+    list=[...groupBoards(list).values()].sort((a,b)=>b.volume_m3-a.volume_m3);
   }
   const showRaw = t === 'logs' && (!S.wsp || S.wsp.toLowerCase().replaceAll('ё','е') === 'береза') &&
     'береза сырье для дров дрова'.includes(q.trim().replaceAll('ё','е'));
@@ -2292,7 +2429,6 @@ const SIZES = ['25×100', '40×100', '50×100', '50×150', '50×200', '100×100'
 const SRC = {
   con: () => Object.entries(D.con),
   sup: () => conOpts('is_supplier'), car: () => conOpts('is_carrier'), cli: () => conOpts('is_client'),
-  boards: () => D.boards.map(b => [b.id, `№${b.position_number} · ${boardLabel(b)} · ${b.count} шт`]),
   logs: () => [...sawingBatches()].filter(([, g]) => g.volume_m3 > 0).map(([key, g]) => [key,
     `Партия №${g.batch_number} · ${[...new Set(g.items.map(x => x.species))].join(', ')} · ${[...new Set(g.items.map(x => lenM(x.length_mm)))].join(', ')} · Остаток ${sawVolume(g.volume_m3)} · ${fmt(g.count,0)} шт`])
 };
@@ -2351,7 +2487,7 @@ function logVolume(length, diameter) {
 
 const FORM_ROWS = {
   board: {title: 'Доска', fields: [
-    {k: 'board', l: 'Доска со склада', t: 'sel', src: 'boards'},
+    {k: 'board', t: 'hidden'},
     {k: 'cnt', l: 'Количество, шт', t: 'num', v: 10, s: 1, half: 1},
     {k: 'price', l: 'Цена за м³, ₽', t: 'num', v: 9000, s: 500, half: 1, m: 1}
   ]},
@@ -2383,7 +2519,7 @@ FORM_ROWS.receiptboard = {title: 'Готовая доска', fields: [
   ...FORM_ROWS.sawnboard.fields.map(f => f.k === 'cnt' ? {...f, v: 10} : f)
 ]};
 const ARRIVAL_ROWS = {log: '+ Ещё диаметр/порода в машине'};
-const ORDER_ROWS = {board: '+ Добавить ещё доску', firewood: '+ Добавить дрова'};
+const ORDER_ROWS = {board: '+ Пиломатериалы', firewood: '+ Дрова'};
 const SAWING_ROWS = {sawnboard: '+ Ещё размер доски'};
 const boardFromRow = (r, species = r.species) => ({
   board_type: r.board_type, height_mm: r.th, width_mm: r.wd, length_mm: r.len,
@@ -2451,10 +2587,59 @@ function takeBoardLitres(count, litres, take) {
   const used = Number((BigInt(litres) * BigInt(take) + n / 2n) / n);
   return take < count && used >= litres ? 0 : used;
 }
+function edgedLitres(b, count) {
+  const mm3 = BigInt(b.height_mm) * BigInt(b.width_mm) * BigInt(b.length_mm) * BigInt(count);
+  return Number((mm3 + 500000n) / 1000000n);
+}
+function availableLitres(b) {
+  return isUnedged(b) ? Math.round(b.volume_m3 * 1000) : edgedLitres(b, b.count);
+}
+// Рабочая копия одной спецификации. Не меняем склад при повторном предпросмотре.
+function draftGroup(spec, group) {
+  return {spec, label:boardLabel(spec), unit:'шт', amount:0, available:group?.count || 0,
+    litres:group ? availableLitres(group) : 0, used:0, index:0, batches:group?.batches || []};
+}
+function takeCatalogLine(stock, count) {
+  const b = stock.spec, manual = isUnedged(b);
+  const left = Math.max(0, stock.available - stock.amount);
+  const missing = Math.max(0, count - left);
+  stock.amount += count;
+  stock.short = stock.amount > stock.available;
+  // Для недостающих необрезных досок точный объём станет известен только после замера.
+  const estimate = n => !manual ? edgedLitres(b, n) : stock.available ? Math.round(stock.litres * n / stock.available) : null;
+  if (stock.short) stock.missingLitres = estimate(stock.amount - stock.available);
+  let measured = 0, parts = 0;
+  for (let need = Math.min(count, left); need > 0;) {
+    parts++;
+    const batch = stock.batches[stock.index];
+    if (!stock.pcs) {
+      stock.pcs = batch.count;
+      stock.rest = fixedUnits(batch.volume_m3, 3);
+    }
+    const n = Math.min(need, stock.pcs);
+    const take = !manual && stock.rest === edgedLitres(b, stock.pcs) ?
+      stock.rest - edgedLitres(b, stock.pcs - n) : takeBoardLitres(stock.pcs, stock.rest, n);
+    if (!take || (n < stock.pcs && take >= stock.rest)) stock.invalid = true;
+    stock.rest -= take;
+    stock.pcs -= n;
+    if (!stock.pcs) stock.index++;
+    measured += take;
+    need -= n;
+  }
+  stock.used += measured;
+  if (stock.invalid) return 0;
+  if (!manual) {
+    const litres = edgedLitres(b, count);
+    // У каждой затронутой партии должна быть хотя бы одна доля в литрах.
+    return litres < parts ? 0 : litres;
+  }
+  return missing && !stock.available ? null : measured + estimate(missing);
+}
 function orderDraft(v) {
-  const boards = new Map(D.boards.map(b => [String(b.id), b]));
+  const boards = v.groups || new Map(D.boards.map(b => [String(b.id), b]));
   const requested = new Map();
-  let volume = 0, total = 0n, error = '';
+  const lines = new Map();
+  let volume = 0, count = 0, total = 0n, error = '';
   if (hasInvalidPDFText(v.notes) || hasInvalidPDFText(D.con[v.con])) error = PDF_TEXT_ERROR;
   for (const fee of [v.delivery, v.extra]) {
     const value = cents(fee);
@@ -2465,7 +2650,17 @@ function orderDraft(v) {
     const price = cents(row.price);
     if (!(price <= maxCents)) { error ||= 'Укажите цену от 0 до 9 999 999 999,99 ₽ с точностью до копейки'; continue; }
     let litres;
-    if (row.type === 'board') {
+    if (row.spec) {
+      const key = boardGroupKey(row.spec);
+      if (hasInvalidPDFText(row.spec.species) || hasInvalidPDFText(row.spec.grade)) error = PDF_TEXT_ERROR;
+      if (!positiveInt(row.cnt)) { error ||= 'Укажите целое количество досок больше нуля'; continue; }
+      const stock = requested.get(key) || draftGroup(row.spec, boards.get(key));
+      requested.set(key, stock);
+      count += row.cnt;
+      litres = takeCatalogLine(stock, row.cnt);
+      if (litres == null) continue;
+      if (!litres) { error ||= `${stock.label} — объём списания или остатка равен нулю. Проверьте склад или объедините строки.`; continue; }
+    } else if (row.type === 'board') {
       const b = boards.get(String(row.board));
       if (!b) { error ||= 'Выберите доску со склада'; continue; }
       if (hasInvalidPDFText(b.species) || hasInvalidPDFText(b.grade)) error = PDF_TEXT_ERROR;
@@ -2493,15 +2688,20 @@ function orderDraft(v) {
       requested.set(row.kind, {label: FW_NAMES[row.kind], available, unit: 'м³', litres: needed,
         amount: needed / 1000, short: needed > fixedUnits(available, 3)});
     }
+    if (litres > 999999999999) { error ||= 'Слишком большой объём позиции'; continue; }
+    const amount = lineCents(price, litres);
+    lines.set(row, {litres, amount:Number(amount)/100});
     volume += litres;
-    total += lineCents(price, litres);
+    total += amount;
   }
   const stock = [...requested.values()];
   const shortage = stock.find(s => s.short);
-  if (shortage) error ||= `Не хватает на складе: ${shortage.label}`;
   if (volume > 999999999999) error ||= 'Объём заказа не может превышать 999 999 999,999 м³';
   if (total > BigInt(maxCents)) error ||= 'Сумма заказа не может превышать 9 999 999 999,99 ₽';
-  return {volume: volume / 1000, total: error ? NaN : Number(total) / 100, stock, error};
+  const invalid = error;
+  if (shortage) error ||= `Не хватает на складе: ${shortage.label}`;
+  return {volume:volume/1000, total:invalid || (shortage && !v.groups) ? NaN : Number(total)/100,
+    stock, error, invalid, count, lines};
 }
 const orderSummary = draft => `${fmt(draft.volume, 3)} м³ · ${Number.isFinite(draft.total) ? fmt(draft.total, 2) + ' ₽' : '—'}`;
 const FORMS = {
@@ -2608,18 +2808,13 @@ const FORMS = {
     f: [{k: 'con', l: 'Клиент', t: 'sel', src: 'cli', m: 1},
       {k: 'delivery', l: 'Доставка, ₽', t: 'num', v: 0, s: 100, half: 1}, {k: 'extra', l: 'Дополнительно, ₽', t: 'num', v: 0, s: 100, half: 1},
       {k: 'notes', l: 'Примечание', t: 'txt'}],
-    pv: v => {
-      const draft = orderDraft(v);
-      return `<div class="pvr"><span>Итого</span><b>${orderSummary(draft)}</b></div>
-        ${draft.stock.map(({label, available, amount, unit, short}) => `<div class="dl"><span>${esc(label)}</span><b${short ? ' class="form-error"' : ''}>Нужно ${fmt(amount,3)} из ${fmt(available,3)} ${unit}${short ? ' · не хватает' : ''}</b></div>`).join('')}
-        ${draft.error ? `<p class="form-error">${esc(draft.error)}</p>` : ''}`;
-    },
+    pv: orderPreview,
     req: v => !v.con ? 'Выберите клиента' : !v.rows.length ? 'Добавьте позиции заказа' :
       v.notes.length > 1000 ? 'Примечание: до 1000 символов' : orderDraft(v).error,
     sum: v => `${D.con[v.con]} · позиций: ${v.rows.length} · ${orderSummary(orderDraft(v))}`,
     mem: ['con'],
     body: v => ({contractor_id: +v.con, notes: v.notes, delivery_price: v.delivery, extra_price: v.extra,
-      items: v.rows.filter(r => r.type === 'board').map(r => ({board_id: +r.board, count: r.cnt, price: r.price})),
+      items: v.rows.filter(r => r.type === 'board').map(r => ({...r.spec, count: r.cnt, price: r.price})),
       firewood_items: v.rows.filter(r => r.type === 'firewood').map(r => ({kind: r.kind, volume_m3: r.vol, price: r.price}))})
   }
 };
@@ -2649,6 +2844,7 @@ function fld(f, id = '') {
   if ((FK === 'receipt' || FK === 'sawing') && !id) id = FK + '-' + f.k;
   if (Object.hasOwn(CONTRACTOR_TYPES, f.src) && !id) id = 'form-' + f.k;
   const attr = id ? ` id="${id}"` : '';
+  if (f.t === 'hidden') return `<input${attr} type="hidden" data-k="${f.k}">`;
   if (f.t === 'boardtype') return `<div class="seg board-type" role="group" aria-label="Вид доски">
     <input${attr} type="hidden" data-k="board_type" value="edged">
     <button type="button" class="on" data-a="boardtype" data-v="edged" aria-pressed="true">Обрезная</button>
@@ -2671,8 +2867,8 @@ function readFields(fields, scope = document, strict = false) {
     const el = fe(f.k, scope);
     if (!el) continue;
     const value = el.value.trim();
-    if (FK === 'order' && f.t === 'num' && f.k !== 'cnt') {
-      const digits = f.k === 'vol' ? 3 : 2;
+    if (FK === 'order' && f.t === 'num') {
+      const digits = f.k === 'cnt' ? 0 : f.k === 'vol' ? 3 : 2;
       const optional = f.k === 'delivery' || f.k === 'extra';
       v[f.k] = optional && !value ? 0 : fixedUnits(value, digits) / 10 ** digits;
     } else v[f.k] = f.t === 'num' ? (strict ? Number(value.replace(',', '.')) : num(value)) : value;
@@ -2681,6 +2877,7 @@ function readFields(fields, scope = document, strict = false) {
 }
 function vals() {
   const F = FORMS[FK], v = readFields(F.f, document, !!F.rows);
+  if (FK === 'order') return readCart(v);
   if (FK === 'sawing') {
     v.raw = sawingLogs();
     v.lvol = v.raw.volume;
@@ -2771,7 +2968,7 @@ function updateSawnBoard(row) {
   const mm3 = [th, wd, len, cnt].every(positiveInt) ? BigInt(th) * BigInt(wd) * BigInt(len) * BigInt(cnt) : 0n;
   fe('vol', row).value = (Number((mm3 + 500000n) / 1000000n) / 1000).toFixed(3);
 }
-function addFormRow(type, boardId) {
+function addFormRow(type) {
   const list = $('#form-rows'), {title, fields} = FORM_ROWS[type];
   if (type !== 'log' && $$('[data-form-row]', list).filter(r => r.dataset.formRow === type).length >= 100) {
     toast('Можно добавить до 100 позиций каждого типа', 'err');
@@ -2784,13 +2981,6 @@ function addFormRow(type, boardId) {
     ${type === 'log' ? '<p class="hint log-method"></p><button type="button" class="lnk" data-a="logauto" hidden>Пересчитать объём</button>' : ''}
   </section>`);
   const row = list.lastElementChild;
-  if (type === 'board') {
-    const used = new Set($$('[data-form-row="board"] select', list).map(s => s.value));
-    const preferred = boardId ?? D.boards.find(b => !used.has(String(b.id)))?.id;
-    fillSelect(fields[0], row, preferred);
-    const stock = D.boards.find(b => String(b.id) === fe('board', row).value);
-    if (stock) fe('cnt', row).value = Math.min(stock.count, 10);
-  }
   if (type === 'log') {
     const previousLog = row.previousElementSibling;
     if (previousLog?.dataset.formRow === 'log') {
@@ -2812,6 +3002,279 @@ function rowFormChanged(el, row = el.closest('[data-form-row]')) {
   if ((type === 'sawnboard' || type === 'receiptboard') && ['size', 'th', 'wd', 'len', 'cnt'].includes(key)) updateSawnBoard(row);
   calcForm(!row && el.dataset.k === FORMS[FK].auto);
 }
+/* ---------- единый каталог заказа ---------- */
+const cartState = () => $('#order-builder')?.cart;
+const moneyText = n => Number.isFinite(n) ? fmt(n, 2) + ' ₽' : '—';
+const boardSize = b => `${b.height_mm}${b.width_mm ? '×' + b.width_mm : ''} мм · ${lenM(b.length_mm)}`;
+// В старых записях сорт мог вводиться текстом. Для API сохраняем точное значение.
+const gradeNumber = b => String(b.grade ?? '').trim().match(/^(?:сорт\s*)?([123])(?:\s*сорт)?$/i)?.[1] || '';
+function gradeBadge(b) {
+  const grade = gradeNumber(b), custom = String(b.grade ?? '').trim();
+  return `<span class="grade-badge" data-grade="${grade}">${grade ? grade + ' сорт' : esc(custom || 'Без сорта')}</span>`;
+}
+function compareBoards(a,b) {
+  return a.species.localeCompare(b.species,'ru') || a.height_mm-b.height_mm || a.width_mm-b.width_mm ||
+    a.length_mm-b.length_mm || Number(isUnedged(a))-Number(isUnedged(b)) ||
+    (gradeNumber(a) || 4) - (gradeNumber(b) || 4) || String(a.grade || '').localeCompare(b.grade || '','ru');
+}
+const countText = n => `${fmt(n,0)} шт`;
+const stockText = (n,l) => `${countText(n)} · ${sawVolume(l / 1000)}`;
+const boardHeading = b => `<span class="board-heading"><span><strong>${esc(boardSize(b))}</strong><small>${esc(b.species)} · ${isUnedged(b) ? 'Необрезная' : 'Обрезная'}</small></span>${gradeBadge(b)}</span>`;
+
+function orderLayout(F) {
+  return `<div id="order-builder">
+    <div class="fgrid order-client">${fld(F.f[0])}</div>
+    <div class="order-picker">
+      <section id="catalog">
+        <div class="cart-title"><b>Пиломатериалы</b><button type="button" class="chip" data-a="addrow" data-v="firewood">${ORDER_ROWS.firewood}</button></div>
+        <label class="srch">${ic('search')}<input type="search" id="catalog-search" aria-label="Поиск по размеру и породе" placeholder="Размер или порода, например 30 150" autocomplete="off"></label>
+        <div class="catalog-grades" role="group" aria-label="Сорт">${['','1','2','3'].map(g => `<button type="button" data-a="cataloggrade" data-v="${g}" aria-pressed="${!g}">${g ? g+' сорт' : 'Все'}</button>`).join('')}</div>
+        <div class="catalog-filters fld"><div class="sel"><select id="catalog-species" aria-label="Порода"></select></div>
+          <div class="sel"><select id="catalog-type" aria-label="Вид доски"><option value="">Все виды</option><option value="edged">Обрезная</option><option value="unedged">Необрезная</option></select></div>
+        </div>
+        <div id="catalog-list"></div>
+      </section>
+      <section id="cart-editor" hidden></section>
+    </div>
+    <section class="order-cart">
+      <div class="cart-title"><b>В заказе</b><span id="cart-count"></span></div>
+      <div id="form-rows" class="form-rows"></div>
+      <div class="form-row-tools"><button type="button" class="btn ghost" data-a="addrow" data-v="board">${ORDER_ROWS.board}</button></div>
+      <section id="pv" class="pv"></section>
+      <div class="fgrid order-options">${F.f.slice(1).map(f => fld(f)).join('')}</div>
+    </section>
+  </div>`;
+}
+function refreshCatalog(filters = catalogFilters()) {
+  const cart = cartState();
+  cart.groups = new Map([...groupBoards()].sort(([,a],[,b]) => compareBoards(a,b)));
+  cart.grade = filters.grade || '';
+  const species = [...new Set(D.boards.map(b => b.species))].sort((a,b) => a.localeCompare(b,'ru'));
+  const select = $('#catalog-species');
+  select.replaceChildren(new Option('Все породы',''), ...species.map(s => new Option(s,s)));
+  if (species.includes(filters.species)) select.value = filters.species;
+  $('#catalog-type').value = filters.type || '';
+  $('#catalog-search').value = filters.search || '';
+  filterCatalog();
+}
+function catalogFilters() {
+  return {grade:cartState().grade, species:$('#catalog-species').value, type:$('#catalog-type').value, search:$('#catalog-search').value};
+}
+function filterCatalog() {
+  const {groups,rows} = cartState(), {grade, species, type, search} = catalogFilters();
+  for (const button of $$('[data-a="cataloggrade"]')) button.setAttribute('aria-pressed', String(button.dataset.v === grade));
+  const normalize = s => s.toLowerCase().replaceAll('ё','е');
+  const words = normalize(search).replace(/(\d)\s*[xх×*]\s*(?=\d)/g,'$1 ').split(/\s+/).filter(Boolean);
+  const taken = new Map(), cards = [];
+  for (const r of rows) if (r.spec) taken.set(r.board, (taken.get(r.board) || 0) + r.cnt);
+  for (const [key,b] of groups) {
+    if ((grade && gradeNumber(b) !== grade) || (species && b.species !== species) || (type && (b.board_type || 'edged') !== type)) continue;
+    const sizes = [b.height_mm,b.width_mm,b.length_mm,b.length_mm/1000].map(String);
+    if (!words.every(w => /^\d+([.,]\d+)?$/.test(w) ? sizes.includes(w.replace(',','.')) : normalize(b.species).includes(w))) continue;
+    cards.push(`<button type="button" class="catalog-item" data-a="pickboard" data-v="${esc(key)}">
+      ${boardHeading(b)}
+      <span class="catalog-balance">${stockText(b.count,availableLitres(b))}${taken.has(key) ? `<small>В заказе ${countText(taken.get(key))}</small>` : ''}</span>
+    </button>`);
+  }
+  $('#catalog-list').innerHTML = cards.join('') || `<p class="hint">${groups.size ? 'Ничего не найдено. Измените поиск или фильтры.' : 'На складе нет досок.'}</p>`;
+}
+function initCart(p) {
+  const draft = p.draft;
+  $('#order-builder').cart = {rows:draft?.rows || [], edit:null};
+  refreshCatalog(draft?.filters || {});
+  if (draft) for (const [k,v] of Object.entries(draft.fields)) fe(k).value = v;
+  calcForm();
+  const key = p.group || (p.board && boardGroupKey(D.boards.find(b => b.id == p.board) || {}));
+  if (key) {
+    const b = cartState().groups.get(key);
+    if (b) openCartEditor('board', boardSpec(b));
+    else toast('Позиции больше нет на складе. Выберите другую.', 'err');
+  }
+}
+// Как при записи на сервере, складываем одинаковые цены до округления.
+// Другая цена в этой же группе прерывает объединение и сохраняет порядок FIFO.
+function mergeCart(rows) {
+  const out = [], last = new Map();
+  for (const row of rows) {
+    const prev = last.get(row.board);
+    if (row.spec && prev && prev.price === row.price && positiveInt(row.cnt) && positiveInt(prev.cnt)) {
+      prev.cnt += row.cnt;
+      if (row.pending) prev.pending = true;
+    } else {
+      out.push({...row});
+      if (row.spec) last.set(row.board, out.at(-1));
+    }
+  }
+  return out;
+}
+function readCart(v) {
+  const cart = cartState();
+  v.groups = cart?.groups;
+  v.rows = cart?.rows || [];
+  if (cart?.edit) {
+    const {index, spec, type} = cart.edit;
+    const rows = [...cart.rows];
+    rows[index] = {type, spec, pending:true, ...readFields(FORM_ROWS[type].fields, $('#cart-editor'), true)};
+    v.rows = mergeCart(rows);
+  }
+  return v;
+}
+function openCartEditor(type, spec, index = cartState().rows.length) {
+  const cart = cartState(), row = cart.rows[index], editor = $('#cart-editor');
+  if (cart.edit) return;
+  if (!row && cart.rows.filter(r => r.type === type).length >= 100) return toast('Можно добавить до 100 позиций каждого типа','err');
+  const group = spec && cart.groups.get(boardGroupKey(spec));
+  const other = spec ? sum(cart.rows.filter(r => r !== row && r.board === boardGroupKey(spec)), 'cnt') : 0;
+  const available = Math.max(0, (group?.count || 0) - other);
+  cart.edit = {type, spec, index, available};
+  $('#catalog').hidden = true;
+  editor.hidden = false;
+  editor.dataset.formRow = type;
+  editor.innerHTML = `<div class="cart-title"><button type="button" class="lnk" data-a="cartcancel">← К каталогу</button>
+    ${row ? '<button type="button" class="lnk form-error" data-a="removerow">Удалить строку</button>' : ''}</div>
+    ${spec ? boardHeading(spec) + `<p class="hint">На складе · ${group ? stockText(group.count, availableLitres(group)) : '0 шт'}${other ? `<br>В других строках · ${countText(other)}` : ''}</p>` : '<b>Дрова</b>'}
+    <div class="fgrid">${FORM_ROWS[type].fields.map(f => fld({...f,half:false},'cart-'+f.k)).join('')}</div>
+    <div id="cart-preview" aria-live="polite"></div>`;
+  if (spec) {
+    fe('board',editor).value = boardGroupKey(spec);
+    const input = fe('cnt',editor);
+    input.inputMode = 'numeric';
+    input.value = Math.min(available,10) || 1;
+    input.closest('.fld').insertAdjacentHTML('beforeend',`<button type="button" class="chip" data-a="cartall" ${available ? '' : 'disabled'}>Весь остаток</button>`);
+    fe('price',editor).value = [...cart.rows].reverse().find(r => r.spec)?.price ?? MEM.price ?? 9000;
+  }
+  if (row) for (const f of FORM_ROWS[type].fields) fe(f.k,editor).value = row[f.k];
+  $('.order-cart').inert = true;
+  calcForm();
+  editor.scrollIntoView({block:'nearest'});
+  const input = fe(spec ? 'cnt' : 'vol',editor);
+  input.focus({preventScroll:true});
+  input.select();
+}
+function closeCartEditor() {
+  const editor = $('#cart-editor');
+  cartState().edit = null;
+  delete editor.dataset.formRow;
+  editor.replaceChildren();
+  editor.hidden = true;
+  $('#catalog').hidden = false;
+  $('.order-cart').inert = false;
+  filterCatalog();
+  calcForm();
+  $('#catalog').scrollIntoView({block:'nearest'});
+}
+function applyCartEdit() {
+  const v = vals(), row = v.rows.find(r => r.pending);
+  if (!row) return false;
+  const rows = row.spec ? v.rows.filter(r => r.board === row.board) : [row];
+  const check = orderDraft({...v, rows, delivery:0, extra:0, con:'', notes:''});
+  if (check.invalid) {
+    toast(check.invalid, 'err');
+    return false;
+  }
+  delete row.pending;
+  cartState().rows = v.rows;
+  closeCartEditor();
+  return true;
+}
+
+function shortageBlock(s) {
+  const count = s.amount - s.available, manual = s.spec && isUnedged(s.spec);
+  if (!s.spec) return `<p class="form-error">${esc(s.label)} · Не хватает ${sawVolume(count)}</p>`;
+  const volume = s.missingLitres == null ? 'нужен замер' : (manual ? '≈ ' : '') + sawVolume(s.missingLitres / 1000);
+  return `<section class="cart-shortage">
+    <span>${esc(s.label)}</span>
+    <strong>Не хватает ${countText(count)} / ${volume}</strong>
+    ${manual ? '<small>Объём уточнится после замера при поступлении.</small>' : ''}
+    <button class="btn ghost" data-a="capboard" data-v="${esc(boardGroupKey(s.spec))}" ${s.available ? '' : 'disabled'}>Использовать весь остаток (${countText(s.available)})</button>
+    <button class="btn" data-a="topupboard" data-v="${esc(boardGroupKey(s.spec))}">Внести недостающие на склад</button>
+  </section>`;
+}
+function orderPreview(v) {
+  const cart = cartState();
+  if (!cart) return '';
+  const draft = orderDraft(v), short = draft.stock.filter(s => s.short);
+  const approx = short.some(s => s.spec && isUnedged(s.spec)) ? '≈ ' : '';
+  const unknown = short.some(s => s.spec && s.missingLitres == null);
+  $('#order-totals').innerHTML = `<span>Всего шт<b>${fmt(draft.count,0)}</b></span>
+    <span>Объём<b>${unknown ? '—' : approx+sawVolume(draft.volume)}</b></span><span>Итого<b>${unknown ? '—' : approx+moneyText(draft.total)}</b></span>`;
+  $('#ok').textContent = cart.edit ? (cart.rows[cart.edit.index] ? 'Сохранить позицию' : 'Добавить в заказ') : FORMS.order.ok;
+  if (cart.edit) {
+    const row = v.rows.find(r => r.pending), line = draft.lines.get(row);
+    const stock = draft.stock.find(s => row.spec ? s.spec && boardGroupKey(s.spec) === row.board : s.label === FW_NAMES[row.kind]);
+    const manual = stock?.short && row.spec && isUnedged(row.spec);
+    const label = manual ? '≈ ' : '';
+    let left = '';
+    if (stock && !stock.short && line) {
+      const n = stock.available - stock.amount;
+      left = row.spec ? stockText(n,isUnedged(row.spec) ? stock.litres-stock.used : edgedLitres(row.spec,n)) : sawVolume(n);
+    }
+    const merged = row.spec && row.cnt > +fe('cnt',$('#cart-editor')).value;
+    $('#cart-preview').innerHTML = `${merged ? `<p class="hint">С учётом уже добавленных · ${countText(row.cnt)}</p>` : ''}
+      ${line ? `<div class="cart-value"><span>${label}${sawVolume(line.litres/1000)}</span><b>${label}${moneyText(line.amount)}</b></div>` : ''}
+      ${left ? `<p class="hint">Останется · ${left}</p>` : ''}
+      ${stock?.short ? shortageBlock(stock) : (!line && draft.error ? `<p class="form-error">${esc(draft.error)}</p>` : '')}`;
+    return '';
+  }
+  $('#cart-count').textContent = v.rows.length + ' ' + pl(v.rows.length,['позиция','позиции','позиций']);
+  $('#form-rows').innerHTML = v.rows.map((r,i) => {
+    const line = draft.lines.get(r);
+    const estimate = r.spec && isUnedged(r.spec) && short.some(s => s.spec && boardGroupKey(s.spec) === r.board);
+    return `<button class="cart-line" data-a="cartedit" data-v="${i}">
+      ${r.spec ? boardHeading(r.spec) : `<strong>Дрова · ${esc(FW_NAMES[r.kind])}</strong>`}
+      <span class="cart-price">${r.spec ? countText(r.cnt) + ' · ' : ''}${line ? (estimate ? '≈ ' : '') + sawVolume(line.litres/1000) : '—'} × ${moneyText(r.price)}/м³
+        <b>= ${estimate ? '≈ ' : ''}${moneyText(line?.amount)}</b></span></button>`;
+  }).join('') || '<p class="hint">Выберите доску в каталоге или добавьте дрова.</p>';
+  return short.length ? '<b>Нехватка на складе</b>' + short.map(shortageBlock).join('') :
+    draft.error ? `<p class="form-error">${esc(draft.error)}</p>` : '';
+}
+function resolveShortage(key, receipt) {
+  const cart = cartState();
+  if (cart.edit && !applyCartEdit()) return;
+  const s = orderDraft(vals()).stock.find(x => x.spec && boardGroupKey(x.spec) === key);
+  if (!s?.short) return;
+  if (!receipt) {
+    let left = s.available;
+    cart.rows = cart.rows.filter(r => {
+      if (r.board !== key) return true;
+      r.cnt = Math.min(left,r.cnt);
+      left -= r.cnt;
+      return r.cnt > 0;
+    });
+    filterCatalog();
+    calcForm();
+    return;
+  }
+  const fields = Object.fromEntries(FORMS.order.f.map(f => [f.k,fe(f.k).value]));
+  const draft = {fields, rows:cart.rows, filters:catalogFilters(), epoch:orgEpoch};
+  const missing = {spec:s.spec, count:s.amount-s.available};
+  replaceTradeForm('receipt',{draft,missing});
+}
+// Поступление замещает форму заказа, чтобы возврат не создавал лишних экранов в стеке.
+function replaceTradeForm(kind,p) {
+  if (dockOrigin !== null) go(kind,p);
+  else show(kind,p);
+}
+function resumeOrder(afterSave = false) {
+  const {draft} = formParams;
+  if (FK !== 'receipt' || !draft || draft.epoch !== orgEpoch || !canOrd()) return false;
+  if (!afterSave && $('#ok')?.classList.contains('busy')) return true;
+  replaceTradeForm('order',{draft});
+  return true;
+}
+function fillMissingBoard(row,{spec:b,count}) {
+  if (isUnedged(b)) ACT.boardtype('unedged',$('[data-a="boardtype"][data-v="unedged"]',row));
+  const grade = fe('grade',row);
+  if (![...grade.options].some(o => o.value === b.grade)) grade.add(new Option(b.grade || 'Без сорта',b.grade));
+  const fields = {species:b.species, th:b.height_mm, wd:b.width_mm || '', len:b.length_mm, grade:b.grade, cnt:count};
+  for (const [k,v] of Object.entries(fields)) fe(k,row).value = v;
+  updateSawnBoard(row);
+  row.parentElement.insertAdjacentHTML('beforebegin',`<div class="cart-return">
+    <button type="button" class="lnk" data-a="returnorder">← Вернуться к заказу</button>
+    <p class="hint">После внесения вы вернётесь к заказу.${isUnedged(b) ? ' Укажите измеренный объём необрезной доски.' : ''}</p>
+  </div>`);
+}
+
 function calcForm(fromAuto) {
   const F = FORMS[FK]; if (!F) return;
   let v = vals();
@@ -2821,15 +3284,18 @@ function calcForm(fromAuto) {
 async function vForm(kind, p = {}) {
   const F = FORMS[kind], target = $('#formbody') || $('#view');
   FK = kind; formParams = p;
-  const layout = F.f.map(f => fld(kind === 'user' && f.k === 'role' && canSuper() ?
+  $('#order-totals').replaceChildren();
+  const layout = kind === 'order' ? '' : F.f.map(f => fld(kind === 'user' && f.k === 'role' && canSuper() ?
     {...f, o:[...f.o,['manager',ROLE.manager]]} : f)).join('');
-  target.innerHTML = `<div class="fgrid">${layout}</div>${F.rows ? '<div id="form-rows" class="form-rows"></div><div class="form-row-tools"></div>' : ''}${F.pv ? '<section class="pv" id="pv"></section>' : ''}`;
+  target.innerHTML = kind === 'order' ? orderLayout(F) : `<div class="fgrid">${layout}</div>${F.rows ? '<div id="form-rows" class="form-rows"></div><div class="form-row-tools"></div>' : ''}${F.pv ? '<section class="pv" id="pv"></section>' : ''}`;
   const fields = target.firstElementChild;
+  if (kind === 'order') fields.inert = true;
   const active = () => fields.isConnected && (dockOrigin !== null ? FK === kind : S.cur === kind);
   $('#ok').textContent = F.ok; $('#ok').disabled = true; $('#ok').classList.remove('busy');
   const needs = await Promise.all([F.need.includes('con') ? ensureCon() : true, F.need.some(n => n !== 'con') ? loadStock() : true]);
   if (!active()) return;
   if (needs.some(ok => !ok)) { target.innerHTML = `<div class="empty"><b>Не удалось загрузить данные для формы</b><button class="btn ghost" data-a="retryform">Повторить</button></div>`; $('#ok').disabled = true; return; }
+  if (kind === 'order') fields.inert = false;
   $('#ok').disabled = false;
   F.f.forEach(f => {
     if (f.t !== 'sel' || !f.src) return;
@@ -2844,11 +3310,12 @@ async function vForm(kind, p = {}) {
     } else fillSelect(f, target, p[f.k] ?? (f.m ? MEM[f.k] : null));
   });
   $$('[data-a="quickcon"]', fields).forEach(button => button.disabled = false);
+  if (kind === 'order') return initCart(p);
   if (F.rows) {
     $('.form-row-tools', target).innerHTML = Object.entries(F.rows).map(([type, label]) =>
       `<button type="button" class="btn ghost" data-a="addrow" data-v="${type}">${label}</button>`).join('');
-    const type = kind === 'order' ? (D.boards.length || p.board ? 'board' : 'firewood') : Object.keys(F.rows)[0];
-    addFormRow(type, p.board);
+    const row = addFormRow(Object.keys(F.rows)[0]);
+    if (kind === 'receipt' && p.missing) fillMissingBoard(row,p.missing);
   }
   if (kind === 'fwsettings' || kind === 'fwproc') {
     try {const settings=await api('/firewood/settings');
@@ -2954,33 +3421,40 @@ async function nextSawingLog(batch, stock) {
 async function submitForm(next = false) {
   const b = $('#ok'), stock = FK === 'sawing' && $('#sawing-stock');
   if (!b || b.disabled || (next && stock?.dataset.mode !== 'piece')) return;
+  if (cartState()?.edit) return applyCartEdit();
   // Проверяем исходные значения до trim и преобразования чисел, в том числе при автозаполнении.
   if (!$$('input[data-k], #quickcon-name', $('#formbody') || $('#view')).filter(pdfField).every(checkPDFField)) return;
   const epoch = orgEpoch, kind = FK, F = FORMS[kind], v = vals(), e = F.req(v);
+  const form = ($('#formbody') || $('#view')).firstElementChild;
   if (e) { notify('error'); toast(e, 'err'); return; }
   const sawingBody = kind === 'sawing' ? F.body(v) : null;
   if (!next && !await ask(F.e, F.t, F.sum(v), 'Сохранить')) return;
-  if (epoch !== orgEpoch || kind !== FK || (stock && !stock.isConnected)) return;
+  if (epoch !== orgEpoch || kind !== FK || !form.isConnected) return;
   b.disabled = true; b.classList.add('busy');
-  const locked = stock ? [...stock.closest('#formbody, #view').children] : [];
+  const locked = stock || kind === 'order' || kind === 'receipt' ? [...form.parentElement.children] : [];
   locked.forEach(el => { el.inert = true; });
   try {
     await api(F.path, {method: 'POST', body: JSON.stringify(sawingBody ?? F.body(v))});
-    if (epoch !== orgEpoch || (stock && !stock.isConnected)) return;
+    if (epoch !== orgEpoch || !form.isConnected) return;
     F.mem.forEach(k => mem(k, v[k]));
     const firstBoard = kind === 'order' && v.rows.find(r => r.type === 'board');
     if (firstBoard) mem('price', firstBoard.price);
     if (kind === 'arrival' || kind === 'receipt') mem('species', v.rows[0].species);
     if (kind === 'receipt') Object.assign(S, {wt:'boards', wq:'', wsp:''});
     notify('success'); toast(F.done);
+    if (kind === 'receipt' && resumeOrder(true)) return;
     if (next) await nextSawingLog(v.log, stock);
     else F.after === 'back' ? back() : go(F.after);
   } catch (er) {
-    if (er === staleRequest || (stock && !stock.isConnected)) return;
+    if (er === staleRequest || !form.isConnected) return;
     notify('error'); toast(er.message, 'err');
+    if (kind === 'order' && er.status === 409 && await loadStock() && form.isConnected) {
+      refreshCatalog();
+      calcForm();
+    }
   } finally {
     locked.forEach(el => { el.inert = false; });
-    if (!stock || stock.isConnected) { b.disabled = false; b.classList.remove('busy'); }
+    if (form.isConnected) { b.disabled = false; b.classList.remove('busy'); }
   }
 }
 
@@ -3240,9 +3714,14 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   of: v => { S.of = v; vOrders(false); },
   range: v => { S.range = v; vStats(); },
   boardgroup: key => {
-    const batches=D.boards.filter(x=>boardGroupKey(x)===key);
-    if(!batches.length)return;
-    sheet(`<h3>${esc(boardTitle(batches[0]))}</h3><p class="mut">${fmt(sum(batches,'count'),0)} шт · ${fmt(sum(batches,'volume_m3'),3)} м³</p><p class="mut sm">Выберите партию для заказа или корректировки остатка.</p>${batches.map(x=>li('Позиция №'+esc(x.position_number),esc([lenM(x.length_mm),sdate(x.created_at)].filter(Boolean).join(' · ')),fmt(x.volume_m3,3)+' м³',fmt(x.count,0)+' шт',{a:'item',d:'boards:'+x.id})).join('')}`);
+    const group = groupBoards().get(key);
+    if (!group) return;
+    const stored = Math.round(group.volume_m3 * 1000), orderLitres = availableLitres(group);
+    sheet(`${boardHeading(group)}<p class="log-group-balance">${stockText(group.count, stored)}</p>
+      ${stored !== orderLitres && canOrd() ? `<p class="hint">В заказе по общим размерам · ${sawVolume(orderLitres / 1000)}. На складе объём округлён по партиям.</p>` : ''}
+      ${canOrd() ? `<button class="btn rip log-group-action" data-a="mk" data-v="order:group:${esc(key)}">Создать заказ на эту позицию</button>` : ''}
+      <details class="board-batches"><summary>Партии на складе · ${group.batches.length}</summary>
+      ${group.batches.map(x=>li('Позиция №'+esc(x.position_number),esc([lenM(x.length_mm),sdate(x.created_at)].filter(Boolean).join(' · ')),fmt(x.volume_m3,3)+' м³',countText(x.count),{a:'item',d:'boards:'+x.id})).join('')}</details>`);
   },
   loggroup: key => {
     const group = groupLogs().get(key);
@@ -3334,7 +3813,25 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   mk: v => { const [f, k, ...id] = v.split(':'); closeSheet(); go(f, {[k]: id.length ? id.join(':') : undefined}); },
   done: (v, el) => ask('ok', 'Завершить заказ №' + orderNumberFor(v), 'Товары будут списаны со склада и проведены как продажа.', 'Завершить').then(ok => ok && doComplete(v, el)),
   pdf: v => pdfSheet(v), pdfsend: (v, el) => pdfDo('send', v, el), pdfdl: (v, el) => pdfDo('dl', v, el), pdfview: (v, el) => pdfDo('view', v, el),
-  addrow: type => { const row = addFormRow(type); row?.querySelector('input:not([type="hidden"]),select')?.focus(); calcForm(); },
+  cataloggrade: grade => { cartState().grade = grade; filterCatalog(); },
+  pickboard: key => openCartEditor('board', boardSpec(cartState().groups.get(key))),
+  cartedit: index => { const r = cartState().rows[index]; openCartEditor(r.type, r.spec, +index); },
+  cartcancel: closeCartEditor,
+  cartall: () => { fe('cnt',$('#cart-editor')).value = cartState().edit.available; calcForm(); },
+  capboard: key => resolveShortage(key,false),
+  topupboard: key => resolveShortage(key,true),
+  returnorder: () => resumeOrder(),
+  addrow: type => {
+    if (FK === 'order') {
+      if (type === 'firewood') return openCartEditor(type);
+      $('#catalog').scrollIntoView({block:'start'});
+      $('#catalog-search').focus({preventScroll:true});
+      return;
+    }
+    const row = addFormRow(type);
+    row?.querySelector('input:not([type="hidden"]),select')?.focus();
+    calcForm();
+  },
   sawmode: mode => {
     if ($('#sawing-stock').dataset.mode === mode) return;
     syncLog({}, mode);
@@ -3351,7 +3848,17 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
     fe('logCount', el.closest('[data-log-id]')).value = count;
     calcForm();
   },
-  removerow: (_, el) => { el.closest('[data-form-row]').remove(); $('#form-rows + .form-row-tools button')?.focus(); calcForm(); },
+  removerow: (_, el) => {
+    if (FK === 'order') {
+      const cart = cartState();
+      cart.rows.splice(cart.edit.index,1);
+      cart.rows = mergeCart(cart.rows);
+      return closeCartEditor();
+    }
+    el.closest('[data-form-row]').remove();
+    $('#form-rows + .form-row-tools button')?.focus();
+    calcForm();
+  },
   logauto: (_, el) => {
     const row = el.closest('[data-form-row]');
     delete row.dataset.manual; updateLogRow(row); fe('vol', row).focus(); calcForm();
@@ -3466,6 +3973,7 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.id === 'catalog-search') return filterCatalog();
   if (pdfField(t) && hasInvalidPDFText(t.value)) {
     toast(PDF_TEXT_ERROR, 'err');
     if (t.id === 'oq' || t.id === 'cq') { t.value = S[t.id]; return; }
@@ -3483,9 +3991,21 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'catalog-species' || t.id === 'catalog-type') return filterCatalog();
   if (t.tagName === 'SELECT' && t.dataset.k && FK) { if (FK === 'sawing' && t.dataset.k === 'log') syncLog(); rowFormChanged(t); }
 });
-document.addEventListener('keydown', e => { if(e.key==='Escape' && $('#sheet').classList.contains('on')) settle(false); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#sheet').classList.contains('on')) return settle(false);
+  if (e.key !== 'Enter' || e.isComposing || e.repeat || !cartState()) return;
+  if (e.target.id === 'catalog-search') {
+    const results = $$('[data-a="pickboard"]');
+    if (results.length === 1) results[0].click();
+  } else if (e.target.closest('#cart-editor') && e.target.matches('input')) {
+    e.preventDefault();
+    if (e.target.id === 'cart-price') $('#ok').click();
+    else { $('#cart-price').focus(); $('#cart-price').select(); }
+  }
+});
 
 /* ---------- старт ---------- */
 if (inTg) run(tgAuth());

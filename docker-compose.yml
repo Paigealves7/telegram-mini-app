@@ -36,6 +36,9 @@ services:
       - ./migrations/000018_sawing_output.up.sql:/docker-entrypoint-initdb.d/18_sawing_output.sql:ro
       - ./migrations/000019_board_snapshots.up.sql:/docker-entrypoint-initdb.d/19_board_snapshots.sql:ro
       - ./migrations/000020_board_types.up.sql:/docker-entrypoint-initdb.d/20_board_types.sql:ro
+      - ./migrations/000021_board_catalog.up.sql:/docker-entrypoint-initdb.d/21_board_catalog.sql:ro
+      # Только для ручного отката, вне каталога автоматической инициализации.
+      - ./migrations/000021_board_catalog.down.sql:/rollback/21_board_catalog.sql:ro
     healthcheck:
       # Временный сервер инициализации доступен только через Unix-сокет.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d telegram-mini-app_db"]
@@ -48,7 +51,7 @@ services:
         max-size: "10m" # без ограничения логи Docker со временем забивают диск
         max-file: "3"
 
-  # Миграции 16–20 обновляют существующий том и допускают повторный запуск после инициализации.
+  # Миграции 16–21 обновляют существующий том и допускают повторный запуск после инициализации.
   member-migration:
     image: postgres:15-alpine
     depends_on:
@@ -63,7 +66,9 @@ services:
       - ./migrations/000018_sawing_output.up.sql:/sawing.sql:ro
       - ./migrations/000019_board_snapshots.up.sql:/snapshots.sql:ro
       - ./migrations/000020_board_types.up.sql:/board_types.sql:ro
-    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/member.sql", "-f", "/receipts.sql", "-f", "/sawing.sql", "-f", "/snapshots.sql", "-f", "/board_types.sql"]
+      - ./migrations/000021_board_catalog.up.sql:/board_catalog.sql:ro
+      - ./migrations/000021_board_catalog.down.sql:/rollback/21_board_catalog.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/member.sql", "-f", "/receipts.sql", "-f", "/sawing.sql", "-f", "/snapshots.sql", "-f", "/board_types.sql", "-f", "/board_catalog.sql"]
 
   app:
     build:

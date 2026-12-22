@@ -1,37 +1,10 @@
 package repository
 
 import (
-	"context"
 	"fmt"
 
 	"telegram-mini-app/internal/domain"
-
-	"github.com/jackc/pgx/v5"
 )
-
-// Сначала блокируем все позиции в одном порядке. Заказ распределяет остаток
-// только в памяти, продажа дополнительно записывает его в этой транзакции.
-func lockBoards(ctx context.Context, tx pgx.Tx, orgID int64, ids []int64) (map[int64]*domain.Board, error) {
-	stocks := make(map[int64]*domain.Board, len(ids))
-	if len(ids) == 0 {
-		return stocks, nil
-	}
-	rows, err := tx.Query(ctx, `SELECT id, position_number, count, volume_m3,
-		COALESCE(species, ''), COALESCE(grade, ''), height_mm, width_mm, length_mm, board_type
-		FROM boards WHERE organization_id = $1 AND id = ANY($2) ORDER BY id FOR UPDATE`, orgID, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var b domain.Board
-		if err := rows.Scan(&b.ID, &b.PositionNumber, &b.Count, &b.VolumeM3, &b.Species, &b.Grade, &b.HeightMM, &b.WidthMM, &b.LengthMM, &b.BoardType); err != nil {
-			return nil, err
-		}
-		stocks[b.ID] = &b
-	}
-	return stocks, rows.Err()
-}
 
 // Строки с одной доской получают свою долю от ещё не распределённых литров.
 // При закрытии заказа проверяем каждую строку, включая строки с разными ценами.
