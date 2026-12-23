@@ -308,6 +308,7 @@ async function authorize() {
     return;
   }
   state.authenticated = true;
+  state.botUsername = String(config.bot_username || '');
   el.gate.hidden = true;
   el.shell.hidden = false;
   showTab('pulse');
@@ -665,13 +666,21 @@ function orgValues(values) {
   if (invalidOrgText(values)) throw new Error(PDF_TEXT_ERROR);
   return {name:values.get('name').trim(),company_info:values.get('company_info').trim(),is_demo:values.has('is_demo')};
 }
+function inviteTelegramLink(code) {
+  const bot = state.botUsername.replace(/^@/,'');
+  return /^[a-z\d_]+$/i.test(bot) ? `https://t.me/${bot}?startapp=inv_${encodeURIComponent(code)}` : '';
+}
+function invitationText(code,role,name) {
+  const url = inviteTelegramLink(code);
+  return [`Приглашение в лесопилку «${name}»\nРоль: ${roles[role] || 'Сотрудник'}`,
+    url && `Открыть в Telegram (вход в 1 нажатие):\n${url}`,
+    `Код для входа вручную (нажмите на код, чтобы скопировать):\n\`${code}\``,
+    `Вход с компьютера: ${location.origin}`].filter(Boolean).join('\n\n');
+}
 function inviteActions(invite,name,showLink=false) {
   if (!invite.code) return '';
-  const bot = state.botUsername.replace(/^@/,'');
-  const url = /^[a-z\d_]+$/i.test(bot) ? `https://t.me/${bot}?startapp=inv_${encodeURIComponent(invite.code)}` : '';
-  const message = [`Приглашение в лесопилку «${name}»`, `Роль: ${roles[invite.role] || 'Сотрудник'}`,
-    `Код приглашения: ${invite.code}`, `Вход с ПК: ${location.origin}`, url && `Вход через Telegram: ${url}`].filter(Boolean).join('\n');
-  return `<button class="button" type="button" data-copy="${esc(invite.code)}">Скопировать код</button><button class="button" type="button" data-copy="${esc(message)}">Скопировать приглашение</button>
+  const url = inviteTelegramLink(invite.code);
+  return `<button class="button" type="button" data-copy="${esc(invite.code)}">Скопировать код</button><button class="button" type="button" data-copy="${esc(invite.code)}" data-invite-role="${esc(invite.role)}" data-invite-name="${esc(name)}">Скопировать приглашение</button>
     ${showLink && url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Открыть ссылку</a>` : ''}`;
 }
 function inviteResult(invite,name) {
@@ -1061,7 +1070,8 @@ document.addEventListener('click',async event => {
   if (button.dataset.seedDemo) await seedDemo(button);
   if (button.dataset.copy) {
     try {
-      await copy(button.dataset.copy);
+      const {copy: code, inviteRole, inviteName} = button.dataset;
+      await copy(inviteRole ? invitationText(code,inviteRole,inviteName) : code);
       notice('Скопировано');
     } catch {
       notice('Не удалось скопировать. Выделите код или откройте ссылку.');

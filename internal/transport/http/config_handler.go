@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"strings"
@@ -20,7 +21,7 @@ func pdfSendEnabled() bool {
 }
 
 // GET /api/v1/config: настройки, от которых зависит вид приложения (для любого вошедшего пользователя).
-func ConfigHandler(repo *repository.Repository) http.HandlerFunc {
+func ConfigHandler(repo *repository.Repository, botUsername func(context.Context) string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, ok := currentUser(r)
 		if !ok {
@@ -49,8 +50,9 @@ func ConfigHandler(repo *repository.Repository) http.HandlerFunc {
 			role = domain.RolePending
 		}
 		pdfWriteJSON(w, http.StatusOK, map[string]any{
-			"time_zone": domain.BusinessTimeZone(),
-			"pdf_send":  pdfSendEnabled(), "user_id": user.UserID, "role": role,
+			"bot_username": botUsername(r.Context()),
+			"time_zone":    domain.BusinessTimeZone(),
+			"pdf_send":     pdfSendEnabled(), "user_id": user.UserID, "role": role,
 			"is_super_admin": user.IsSuperAdmin, "organization_id": orgID,
 			"organization": org, "organizations": options,
 		})

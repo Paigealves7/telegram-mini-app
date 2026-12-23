@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"telegram-mini-app/internal/domain"
@@ -24,6 +26,37 @@ func NewRouter(db *pgxpool.Pool) http.Handler {
 	return NewRouterWithBackups(db, nil)
 }
 
+var botUsernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+
+func newBotUsernameLookup(botToken string) func(context.Context) string {
+	fallback := strings.TrimPrefix(strings.TrimSpace(os.Getenv("TELEGRAM_BOT_USERNAME")), "@")
+	if !botUsernamePattern.MatchString(fallback) {
+		fallback = ""
+	}
+	var mu sync.Mutex
+	var username string
+	var retryAt time.Time
+	return func(ctx context.Context) string {
+		mu.Lock()
+		defer mu.Unlock()
+		if username != "" || time.Now().Before(retryAt) {
+			return username
+		}
+		name, err := telegram.BotUsername(ctx, botToken)
+		if err != nil {
+			log.Printf("ВНИМАНИЕ: токен бота не прошёл проверку getMe: %v", err)
+		} else if botUsernamePattern.MatchString(name) {
+			username = name
+			log.Printf("Telegram: токен принадлежит боту @%s (длина токена: %d)", username, len(botToken))
+			return username
+		}
+		username = fallback
+		// При отсутствии имени повторяем getMe при следующих запросах настроек, не чаще раза в 30 секунд.
+		retryAt = time.Now().Add(30 * time.Second)
+		return username
+	}
+}
+
 func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http.Handler {
 	startedAt := time.Now()
 	// 1. Читаем секреты ОДИН раз при старте
@@ -38,12 +71,8 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 	}
 
 	// Диагностика: какому боту принадлежит токен. Сравни с ботом, через который открываешь Mini App.
-	botUsername, err := telegram.BotUsername(context.Background(), botToken)
-	if err != nil {
-		log.Printf("ВНИМАНИЕ: токен бота не прошёл проверку getMe: %v", err)
-	} else {
-		log.Printf("Telegram: токен принадлежит боту @%s (длина токена: %d)", botUsername, len(botToken))
-	}
+	botUsername := newBotUsernameLookup(botToken)
+	botUsername(context.Background())
 
 	r := chi.NewRouter()
 
@@ -166,7 +195,7 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 			// 3. Прокидываем секрет в Middleware
 			r.Use(AuthMiddleware(jwtSecret))
 			r.Use(RefreshUser(repo))
-			r.Get("/config", ConfigHandler(repo))
+			r.Get("/config", ConfigHandler(repo, botUsername))
 			organizations := OrganizationHandler{repo: repo}
 			r.Post("/invites/accept", inviteLimiter.Middleware(organizations.AcceptInvite))
 			adminOrganizations := r.With(RequireSuperAdmin)

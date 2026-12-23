@@ -2244,7 +2244,7 @@ function vPending() {
     <p class="sub">Введите код, который выдал руководитель лесопилки.</p>
     <form id="invite-accept">
       <div class="fld"><label for="invite-code">Код приглашения</label>
-        <input id="invite-code" name="code" type="text" required maxlength="32" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false">
+        <input id="invite-code" name="code" type="text" required autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false">
       </div>
       <button class="btn" type="submit">Войти по коду</button>
     </form>
@@ -2253,14 +2253,17 @@ function vPending() {
     ${logoutButton()}</section>`);
 }
 
+function normalizeInviteCode(raw) {
+  return String(raw).replace(/\s+/g, '').replace(/^[`'"«»“”‘’]+|[`'"«»“”‘’]+$/g, '').replace(/^inv_/i, '').toUpperCase();
+}
+
 function startInviteCode() {
-  const param = String(tg?.initDataUnsafe?.start_param || '').trim();
-  const code = param.replace(/^inv_/i, '');
-  return /^[A-HJ-NP-Z2-9]{10}$/i.test(code) ? code.toUpperCase() : '';
+  const code = normalizeInviteCode(tg?.initDataUnsafe?.start_param || '');
+  return /^[A-HJ-NP-Z2-9]{10}$/.test(code) ? code : '';
 }
 
 async function acceptOrgInvite(raw) {
-  const code = raw.trim().replace(/^inv_/i, '').toUpperCase();
+  const code = normalizeInviteCode(raw);
   const res = await api('/invites/accept', {method: 'POST', body: JSON.stringify({code})});
   await selectOrg(res.organization_id);
   if (S.orgId === res.organization_id && S.org) toast('Доступ к лесопилке получен');
@@ -2279,7 +2282,7 @@ function staffInvites(invites) {
         ${i.code ? `<code class="org-code">${esc(i.code)}</code>` : `<p class="mut">${i.role === 'manager' && !canSuper() ? 'Код доступен администратору платформы' : 'Код не сохранён. Создайте новое приглашение.'}</p>`}
         <div class="org-actions">
           ${i.code ? `<button class="btn ghost" data-a="invitecopy" data-v="${esc(i.code)}">Скопировать код</button>
-            <button class="btn ghost" data-a="invitecopy" data-v="${esc(invitationText(i.code))}">Скопировать приглашение</button>` : ''}
+            <button class="btn ghost" data-a="invitecopy" data-v="${esc(i.code)}" data-invite-role="${esc(i.role)}">Скопировать приглашение</button>` : ''}
           <button class="btn ghost" data-a="inviterevoke" data-v="${esc(i.id)}">Отозвать</button>
         </div>
       </article>`).join('') : '<p class="mut">Активных приглашений нет</p>'}</div>
@@ -2303,10 +2306,12 @@ function inviteTelegramLink(code) {
   return /^[A-Za-z0-9_]+$/.test(username) ? `https://t.me/${username}?startapp=inv_${encodeURIComponent(code)}` : '';
 }
 
-function invitationText(code) {
+function invitationText(code, role) {
   const link = inviteTelegramLink(code);
-  return [`Приглашение в «${orgName()}»`, `Код приглашения: ${code}`,
-    `Вход с ПК: ${location.origin}`, link && `Вход через Telegram: ${link}`].filter(Boolean).join('\n');
+  return [`Приглашение в лесопилку «${orgName()}»\nРоль: ${ROLE[role] || 'Сотрудник'}`,
+    link && `Открыть в Telegram (вход в 1 нажатие):\n${link}`,
+    `Код для входа вручную (нажмите на код, чтобы скопировать):\n\`${code}\``,
+    `Вход с компьютера: ${location.origin}`].filter(Boolean).join('\n\n');
 }
 
 function inviteCodeSheet(invite) {
@@ -2315,7 +2320,7 @@ function inviteCodeSheet(invite) {
     <p class="mut">${esc(ROLE[invite.role] || invite.role)} · действует до ${esc(sdate(invite.expires_at))}</p>
     <output class="org-code" id="issued-code">${esc(invite.code)}</output>
     <button class="btn" data-a="invitecopy">Скопировать код</button>
-    <button class="btn ghost" data-a="invitecopy" data-v="${esc(invitationText(invite.code))}">Скопировать приглашение</button>
+    <button class="btn ghost" data-a="invitecopy" data-v="${esc(invite.code)}" data-invite-role="${esc(invite.role)}">Скопировать приглашение</button>
     <p class="mut sm org-check">Отправьте код сотруднику. Его можно ввести на экране входа по приглашению.</p>
     ${link ? `<button class="btn ghost" data-a="invitecopy" data-v="${esc(link)}">Скопировать ссылку Telegram</button>` : ''}`);
 }
@@ -2346,7 +2351,7 @@ function vLogin(inviteMode = false, username = '') {
     <h1>Лесопилка</h1><p class="sub">${inviteMode ? 'Вход по коду приглашения' : 'Учёт производства'}</p>
     <form id="login-form" data-invite="${inviteMode}" novalidate>
       ${inviteMode ? `<div class="fld"><label for="login-invite-code">Код приглашения</label>
-        <input id="login-invite-code" name="code" required maxlength="32" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <input id="login-invite-code" name="code" required autocapitalize="characters" autocomplete="off" spellcheck="false">
       </div>` : ''}
       <div class="fld"><label for="lu">${inviteMode ? 'Придумайте логин (для входа с ПК)' : 'Логин'}</label>
         <input id="lu" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(username)}">
@@ -2370,7 +2375,7 @@ async function login() {
   const inviteMode = form.dataset.invite === 'true';
   const credentials = {username: u, password};
   if (inviteMode) {
-    const code = $('#login-invite-code').value.trim().replace(/^inv_/i, '').toUpperCase();
+    const code = normalizeInviteCode($('#login-invite-code').value);
     if (!/^[A-HJ-NP-Z2-9]{10}$/.test(code)) {
       $('#login-invite-code').focus();
       toast('Проверьте код приглашения', 'err');
@@ -3523,7 +3528,7 @@ const ACT = {
   orgback: () => loadConfig({open: 'home'}),
   orgselect: () => vOrgSelect(),
   invitecreate: inviteSheet,
-  invitecopy: copyInvite,
+  invitecopy: (code, el) => copyInvite(el.dataset.inviteRole ? invitationText(code, el.dataset.inviteRole) : code),
   inviterevoke: async id => {
     if (!await ask('user', 'Отозвать приглашение?', 'По этому коду больше нельзя будет войти.', 'Отозвать')) return;
     await api(`/invites/${id}`, {method: 'DELETE'});

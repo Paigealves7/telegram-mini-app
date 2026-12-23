@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -18,7 +19,7 @@ type poolStats struct {
 	Max      int32 `json:"max_connections"`
 }
 
-func platformOverview(repo *repository.Repository, db *pgxpool.Pool, startedAt time.Time, botUsername string, backups *service.BackupService) http.HandlerFunc {
+func platformOverview(repo *repository.Repository, db *pgxpool.Pool, startedAt time.Time, botUsername func(context.Context) string, backups *service.BackupService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		overview, err := repo.GetPlatformOverview(r.Context())
@@ -31,8 +32,8 @@ func platformOverview(repo *repository.Repository, db *pgxpool.Pool, startedAt t
 			*domain.PlatformOverview
 			Backups     service.BackupSnapshot `json:"backups"`
 			DBPool      *poolStats             `json:"db_pool,omitempty"`
-			BotUsername string                 `json:"bot_username,omitempty"`
-		}{PlatformOverview: overview, BotUsername: botUsername, Backups: backups.Snapshot()}
+			BotUsername string                 `json:"bot_username"`
+		}{PlatformOverview: overview, BotUsername: botUsername(r.Context()), Backups: backups.Snapshot()}
 		if len(out.Backups.History) > 14 {
 			out.Backups.History = out.Backups.History[:14]
 		}
