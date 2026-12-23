@@ -397,25 +397,15 @@ article.order-card{display:flex;flex-direction:column;container-type:inline-size
 .order-card .payment-summary{margin-top:auto;padding-top:10px;flex-wrap:wrap}
 .order-meta b,.payment-summary b,.compact-total,.order-card .bar{flex-shrink:0;white-space:nowrap}
 .order-meta b{font-size:17px}
-.order-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:10px;border-top:1px solid var(--line)}
-.order-actions :only-child,.order-actions .primary:first-child,.order-actions [data-v$=":in_progress"]{grid-column:1/-1}
-.order-actions [data-v$=":in_progress"]{order:-1}
-.order-actions [data-a="pdf"],.order-actions .order-cancel{background:transparent}
-.order-actions .order-cancel{border-color:transparent}
-.order-actions [data-a="pay"]:not(:has(+ .primary)){background:var(--wood);color:var(--ink)}
-.order-actions button{min-width:0;min-height:44px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--s2);font-size:13px;font-weight:600;white-space:nowrap}
+.order-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.order-actions:not(:has(button)){display:none}
+.order-actions [data-a="done"]:first-child,.order-actions:not(:has([data-a="pay"])) [data-a="pdf"]{grid-column:1/-1}
+.order-actions button{min-width:0;min-height:44px;padding:6px 4px;border:1px solid var(--t3);border-radius:12px;background:transparent;color:var(--t1);font-size:13px;font-weight:600;white-space:nowrap;transition:transform 100ms var(--ease)}
+.order-actions .primary{border-color:var(--wood);background:var(--wood);color:var(--ink)}
+.order-actions button:active{transform:scale(.97);opacity:.85}
 @container(max-width:290px){.order-actions button{font-size:12px;padding-inline:1px}}
-@container(max-width:220px){.order-actions{grid-template-columns:minmax(0,1fr)}}
-@container(min-width:360px) and (max-width:659px){
- .order-actions:has(>button:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
- .order-actions:has(>button:nth-child(5)) button{grid-column:span 2}
- .order-actions:has(>button:nth-child(5)) :is([data-a="pdf"],.order-cancel){grid-column:span 3}
-}
-@container(min-width:660px){
- .order-actions{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
- .order-actions .primary:first-child,.order-actions [data-v$=":in_progress"]{grid-column:auto}
-}
-.order-actions .primary{background:var(--wood);color:var(--ink)}
+html.lite .order-actions button{transition:none;transform:none}
+@media(prefers-reduced-motion:reduce){.order-actions button{transition:none;transform:none}}
 .order-cancel,.btn.order-cancel,.form-error{color:var(--err)}
 .btn.admin-delete{color:var(--err);border-color:var(--err)}
 .form-rows{display:grid;gap:12px;margin-bottom:12px}
@@ -475,7 +465,7 @@ html.lite :is(.li[data-a="loggroup"],.log-diameters button.li,.log-group-action)
 .stats-filter .dates{margin:0;gap:8px;flex:1 1 260px}.stats-filter .dates input{height:40px;padding:0 10px;font-size:12px;border-radius:10px}.stats-filter .dates label{font-size:10px;margin:0}
 #sr .rev{margin:0;padding:20px;background:var(--s1);border:1px solid var(--line);border-radius:16px}
 #sr .stats-comparison{min-width:0}#sr .vb{padding:16px;background:var(--s1);border:1px solid var(--line);border-radius:14px;margin-top:12px}
-body.dock-form .act{display:block;position:static;flex:none;padding:16px 28px;background:transparent;border-top:1px solid var(--line);border-radius:0 0 23px 23px}
+body.dock-form .act{display:block;position:static;flex:none;align-self:stretch;min-width:0;margin:0;padding:16px 28px;background:transparent;border-top:1px solid var(--line)}
 body.dock-form .act .btn{max-width:none;margin:0}
 body.noauth #sheet{display:none}
 @media(max-width:767px){
@@ -949,8 +939,8 @@ body.noauth #subscription-banner:not([hidden]){display:none}
 .catalog-filters{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #catalog .sel select{padding:0 30px 0 12px!important;font-size:14px;height:44px;border-radius:12px}
 #catalog .sel::after{right:14px}
-#catalog-list,#order-builder .form-rows{display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr);scrollbar-width:thin}
-#catalog-list{max-height:39dvh;overflow-y:auto;padding:2px}
+#catalog-list,#order-builder .form-rows{display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#catalog-list{padding:2px}
 #order-builder .form-rows{margin:10px 0 12px}
 .catalog-item,.cart-line{display:grid;gap:9px;width:100%;min-width:0;text-align:left;padding:12px 14px;border:1px solid var(--line2);border-radius:16px;background:var(--s1)}
 .catalog-item:focus-visible,.cart-line:focus-visible{outline-offset:-2px}
@@ -1001,6 +991,8 @@ body.form[data-view="order"] .act,body.dock-form[data-active-form="order"] .act{
  body.form:not(.dock-form) .top{flex:none}
  body.form:not(.dock-form) #workspace{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}
  body.form:not(.dock-form) #view{padding-bottom:20px}
+ #catalog-list{max-height:39dvh;overflow-y:auto;scrollbar-width:none}
+ #catalog-list::-webkit-scrollbar{display:none}
  body.form:not(.dock-form) .act{position:static;flex:none;padding:12px 16px calc(var(--bot) + 12px);background:var(--bg);border-top:1px solid var(--line)}
  #order-builder:has(#cart-editor:not([hidden])) :is(.order-client,.order-cart){display:none}
  #order-builder .order-cart{border-top:1px solid var(--line);padding-top:16px}
@@ -1019,10 +1011,13 @@ body.form[data-view="order"] .act,body.dock-form[data-active-form="order"] .act{
  #order-builder{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:18px 24px;padding-bottom:16px}
  .order-picker{grid-column:1;grid-row:1/3;min-width:0;border-right:1px solid var(--line2);padding-right:22px}
  .order-client,.order-cart{grid-column:2}
+ @media(min-height:800px){
+  .order-cart:not(:has(.cart-line:nth-child(3),.cart-shortage)){position:sticky;top:4px;align-self:start}
+ }
  #order-builder .order-client label{font-size:14px}
- #catalog-list{max-height:clamp(170px,41dvh,480px)}
- #order-builder .form-rows{max-height:clamp(140px,30dvh,340px);overflow-y:auto}
- body.dock-form[data-active-form="order"] .act{grid-template-columns:minmax(0,1fr) minmax(180px,260px);gap:24px}
+ /* Обе колонки прокручиваются вместе в #formbody. */
+ body.dock-form[data-active-form="order"] .act{grid-template-columns:minmax(0,1fr) minmax(180px,260px);gap:32px}
+ body.dock-form #order-totals{grid-template-columns:repeat(3,minmax(0,max-content));justify-content:end;column-gap:32px}
  body[data-active-form="order"] #ok{min-height:48px;font-size:15px}
  #order-builder .form-row-tools{display:none}
 }
@@ -1507,8 +1502,9 @@ const isOpen = o => o.status === 'new' || o.status === 'in_progress';
 function orderStatusButtons(o, detail = false) {
   if (!canOrd() || !isOpen(o)) return '';
   const cls = detail ? 'btn ghost' : '';
-  return `${o.status === 'new' ? `<button class="${cls}" data-a="ostatus" data-v="${esc(o.id)}:in_progress">Взять в работу</button>` : ''}
-    <button class="${cls} order-cancel" data-a="ostatus" data-v="${esc(o.id)}:canceled">Отменить заказ</button>`;
+  const start = o.status === 'new' ? `<button class="${cls}" data-a="ostatus" data-v="${esc(o.id)}:in_progress">Взять в работу</button>` : '';
+  if (!detail) return start;
+  return `${start}<button class="${cls} order-cancel" data-a="ostatus" data-v="${esc(o.id)}:canceled">Отменить заказ</button>`;
 }
 const STC = {new: '#d8c7a1', in_progress: '#9db8d8', completed: '#86d4ae', canceled: '#e8a29a'};
 const SI = {new: 'sNew', in_progress: 'sProg', completed: 'sDone', canceled: 'sCanc'};
@@ -1553,7 +1549,12 @@ ${contents.length ? `<div class="order-content">${contents.map(x=>`<span>${esc(x
 <div class="payment-summary"><span>Оплачено <b>${fmt(paid,2)}&nbsp;₽</b></span><span>${o.status==='canceled' ? 'Отменён' : 'Долг '+fmt(oDue(o),2)+' ₽'}</span></div>
 <div class="bar"><i style="--w:${t>0 ? Math.min(100,paid/t*100) : 0}%"></i></div>
 <div class="order-meta"><span>${esc(odate(o,{day:'numeric',month:'short'}))}</span><b>${fmt(t,2)} ₽</b></div>
-<div class="order-actions">${canOrd() && o.status!=='canceled' && t>0 ? `<button data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}${canOrd() && isOpen(o) ? `<button class="primary" data-a="done" data-v="${esc(o.id)}">Завершить</button>` : ''}${o.status !== 'canceled' ? `<button data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>` : ''}${orderStatusButtons(o)}</div></article>`; };
+<div class="order-actions">
+  ${orderStatusButtons(o)}
+  ${canOrd() && isOpen(o) ? `<button class="primary" data-a="done" data-v="${esc(o.id)}">Завершить</button>` : ''}
+  ${canOrd() && o.status!=='canceled' && t>0 ? `<button class="${o.status==='completed' ? 'primary' : ''}" data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}
+  ${o.status !== 'canceled' ? `<button data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>` : ''}
+</div></article>`; };
 const pl = (n, f) => { n = Math.abs(n) % 100; const k = n % 10; return n > 10 && n < 20 ? f[2] : k > 1 && k < 5 ? f[1] : k === 1 ? f[0] : f[2]; };
 const fmtR = n => fmt(n, 2);
 const tot = (a, f) => a.reduce((x, y) => x + (+f(y) || 0), 0);
@@ -2437,7 +2438,7 @@ async function tgAuth() {
 
 /* ---------- формы ---------- */
 const SP = ['Сосна', 'Ель', 'Лиственница', 'Берёза', 'Дуб'];
-const SIZES = ['100×25', '100×40', '100×50', '150×50', '200×50', '100×100', '150×150'];
+const SIZES = ['100×25', '40×30', '50×30', '100×30', '150×30', '100×40', '100×50', '150×50', '200×50', '100×100', '150×150'];
 const SRC = {
   con: () => Object.entries(D.con),
   sup: () => conOpts('is_supplier'), car: () => conOpts('is_carrier'), cli: () => conOpts('is_client'),

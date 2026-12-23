@@ -79,8 +79,12 @@ func TestItemTitle(t *testing.T) {
 		t.Errorf("itemTitle(unedged) = %q", got)
 	}
 	l.WidthMM = 0
-	if got := itemTitle(l); got != "Необрезная доска Сосна 50 мм × 6000 мм, сорт 1" {
+	if got := itemTitle(l); got != "Необрезная доска Сосна 50 мм · 6 м, сорт 1" {
 		t.Errorf("itemTitle(unedged without width) = %q", got)
+	}
+	l.LengthMM = 3450
+	if got := itemTitle(l); got != "Необрезная доска Сосна 50 мм · 3,45 м, сорт 1" {
+		t.Errorf("itemTitle(unedged fractional length) = %q", got)
 	}
 }
 

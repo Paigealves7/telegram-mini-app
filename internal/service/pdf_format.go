@@ -102,7 +102,8 @@ func itemTitle(l domain.OrderLine) string {
 	if l.BoardType == domain.BoardTypeUnedged {
 		title = "Необрезная доска "
 		if l.WidthMM == 0 {
-			t = fmt.Sprintf("%d мм × %d мм", l.HeightMM, l.LengthMM)
+			meters := strconv.FormatFloat(float64(l.LengthMM)/1000, 'f', -1, 64)
+			t = fmt.Sprintf("%d мм · %s м", l.HeightMM, strings.Replace(meters, ".", ",", 1))
 		} else {
 			t += " (сред. ширина)"
 		}
