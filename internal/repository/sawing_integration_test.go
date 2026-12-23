@@ -106,11 +106,13 @@ func TestSawingStockAndProduction(t *testing.T) {
 	}
 	verify := func() {
 		t.Helper()
-		ops, err := r.GetSawingOperations(ctx, 1, 10, 0, "50×100×4000")
-		check(err)
-		if len(ops) != 1 || ops[0].ID != op.ID || len(ops[0].Boards) != 1 || len(ops[0].Logs) != 1 ||
-			ops[0].Boards[0].Count != 10 || ops[0].Boards[0].VolumeM3 != 0.2 || ops[0].Logs[0].Count != 1 {
-			t.Fatalf("искажён журнал: %+v", ops)
+		for _, query := range []string{"100×50×4000", "50×100×4000", "100 50 4000", "50 100 4000", "100 × 50 × 4000"} {
+			ops, err := r.GetSawingOperations(ctx, 1, 10, 0, query)
+			check(err)
+			if len(ops) != 1 || ops[0].ID != op.ID || len(ops[0].Boards) != 1 || len(ops[0].Logs) != 1 ||
+				ops[0].Boards[0].Count != 10 || ops[0].Boards[0].VolumeM3 != 0.2 || ops[0].Logs[0].Count != 1 {
+				t.Fatalf("искажён журнал по запросу %q: %+v", query, ops)
+			}
 		}
 		s, err := r.GetStatisticsSummary(ctx, 1, date, date)
 		check(err)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -64,13 +65,30 @@ func boardLabel(b domain.Board) string {
 	}
 	dimensions := strconv.Itoa(b.HeightMM)
 	if b.WidthMM > 0 {
-		dimensions += "×" + strconv.Itoa(b.WidthMM)
+		dimensions = strconv.Itoa(b.WidthMM) + "×" + dimensions
 	}
 	label := fmt.Sprintf("%s №%d · %s · %s мм · %s", name, b.PositionNumber, b.Species, dimensions, lenLabel(b.LengthMM))
 	if b.Grade != "" {
 		label += " · сорт " + b.Grade
 	}
 	return label
+}
+
+// В сохранённых снимках журнала порядок размеров — толщина × ширина.
+// Меняем порядок при записи и чтении, чтобы старые снимки показывались корректно.
+var (
+	boardLabelDimensions = regexp.MustCompile(`^((?:Доска|Необрезная доска) №[0-9]+ · .* · )([0-9]+)×([0-9]+)( мм · [0-9]+(?:,[0-9]+)? м(?: · сорт .*?)?(?: · цена за м³ .*)?)$`)
+	boardLabelChange     = regexp.MustCompile(` → (?:Доска|Необрезная доска) №[0-9]+ · `)
+)
+
+func reverseBoardLabelDimensions(label string) string {
+	const replacement = `${1}${3}×${2}${4}`
+	// При изменении характеристик в снимке есть две отдельные метки доски.
+	if change := boardLabelChange.FindStringIndex(label); change != nil {
+		return boardLabelDimensions.ReplaceAllString(label[:change[0]], replacement) + " → " +
+			boardLabelDimensions.ReplaceAllString(label[change[0]+len(" → "):], replacement)
+	}
+	return boardLabelDimensions.ReplaceAllString(label, replacement)
 }
 
 func saveStockAdjustment(ctx context.Context, tx pgx.Tx, orgID int64, a *domain.StockAdjustment) error {
@@ -81,11 +99,15 @@ func saveStockAdjustment(ctx context.Context, tx pgx.Tx, orgID int64, a *domain.
 	a.UserName, a.UserRole = name, role
 	a.DeltaCount = *a.AfterCount - *a.BeforeCount
 	a.DeltaVolume = domain.M3(domain.Litres(*a.AfterVolume) - domain.Litres(*a.BeforeVolume))
+	storedLabel := a.ItemLabel
+	if a.Kind == "board" {
+		storedLabel = reverseBoardLabelDimensions(storedLabel)
+	}
 	return tx.QueryRow(ctx, `INSERT INTO stock_adjustments
 		(organization_id, kind, item_id, item_label, delta_count, delta_volume, reason, note,
 		 created_by, author_name, author_role, before_count, before_volume)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id, created_at`,
-		orgID, a.Kind, a.ItemID, a.ItemLabel, a.DeltaCount, a.DeltaVolume, a.Reason, a.Note,
+		orgID, a.Kind, a.ItemID, storedLabel, a.DeltaCount, a.DeltaVolume, a.Reason, a.Note,
 		a.CreatedBy, name, role, a.BeforeCount, a.BeforeVolume).Scan(&a.ID, &a.CreatedAt)
 }
 
@@ -245,6 +267,9 @@ func (r *Repository) ListStockAdjustments(ctx context.Context, orgID int64, limi
 		legacy.ID = a.CreatedBy
 		if a.UserName == "" && legacy.Username != "" && legacy.IsSuperAdmin() {
 			a.UserName, a.UserRole = legacy.DisplayName, "super_admin"
+		}
+		if a.Kind == "board" {
+			a.ItemLabel = reverseBoardLabelDimensions(a.ItemLabel)
 		}
 		out = append(out, a)
 	}

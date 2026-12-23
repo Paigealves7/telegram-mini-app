@@ -15,6 +15,35 @@ import (
 	"telegram-mini-app/internal/domain"
 )
 
+func TestBoardLabelDimensions(t *testing.T) {
+	board := domain.Board{BoardType: domain.BoardTypeEdged, Species: "Сосна", HeightMM: 30, WidthMM: 150, LengthMM: 6000, Grade: "1"}
+	label := boardLabel(board)
+	if !strings.Contains(label, "150×30 мм · 6 м") {
+		t.Fatalf("неверный размер: %s", label)
+	}
+	stored := reverseBoardLabelDimensions(label)
+	if !strings.Contains(stored, "30×150 мм · 6 м") || reverseBoardLabelDimensions(stored) != label {
+		t.Fatalf("неверный снимок размеров: %s", stored)
+	}
+	board.Species = "Сосна · 9×8 мм · 1 м"
+	changed := label + " → " + boardLabel(board) + " · цена за м³ 1000 → 2000"
+	storedChanged := reverseBoardLabelDimensions(changed)
+	if strings.Count(storedChanged, "30×150 мм · 6 м") != 2 || !strings.Contains(storedChanged, board.Species) || reverseBoardLabelDimensions(storedChanged) != changed {
+		t.Fatalf("искажён снимок изменения размеров: %s", storedChanged)
+	}
+	board.BoardType = domain.BoardTypeUnedged
+	label = boardLabel(board)
+	stored = reverseBoardLabelDimensions(label)
+	if !strings.Contains(stored, "30×150 мм · 6 м") || reverseBoardLabelDimensions(stored) != label {
+		t.Fatalf("неверный снимок средней ширины: %s", stored)
+	}
+	board.WidthMM = 0
+	label = boardLabel(board)
+	if !strings.Contains(label, " · 30 мм · 6 м") || reverseBoardLabelDimensions(label) != label {
+		t.Fatalf("неверный размер необрезной доски: %s", label)
+	}
+}
+
 // Отдельная временная схема без public в search_path. Нужна тестовая PostgreSQL
 // с правом CREATE SCHEMA. Рабочие настройки подключения не используются.
 func stockTestDB(t *testing.T) (context.Context, *Repository, func(error), func(string)) {

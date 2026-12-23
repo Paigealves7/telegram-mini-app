@@ -147,7 +147,8 @@ func journalMatchesUnedged(search []string) bool {
 // journalBoardMatch используется в запросах, где у доски псевдоним b.
 const journalBoardMatch = `(
 	b.height_mm::text ILIKE $4 OR NULLIF(b.width_mm, 0)::text ILIKE $4 OR b.length_mm::text ILIKE $4
-	OR concat_ws('×', b.height_mm, NULLIF(b.width_mm, 0), b.length_mm) ILIKE translate($4, 'xXхХ ', '××××')
+	OR concat_ws('×', NULLIF(b.width_mm, 0), b.height_mm, b.length_mm) ILIKE regexp_replace($4, '[xXхХ×[:space:]]+', '×', 'g')
+	OR concat_ws('×', b.height_mm, NULLIF(b.width_mm, 0), b.length_mm) ILIKE regexp_replace($4, '[xXхХ×[:space:]]+', '×', 'g')
 	OR (b.board_type = 'unedged' AND $5)
 )`
 

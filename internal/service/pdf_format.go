@@ -78,7 +78,7 @@ func formatInt(n int64) string {
 	return groupThousands(strconv.FormatInt(n, 10))
 }
 
-// itemTitle: "Сосна 50×150×6000 мм, сорт 1".
+// itemTitle: "Сосна 150×50×6000 мм, сорт 1".
 func itemTitle(l domain.OrderLine) string {
 	if l.FirewoodKind == "split" {
 		return "Дрова колотые (берёза)"
@@ -97,14 +97,14 @@ func itemTitle(l domain.OrderLine) string {
 		}
 		return fmt.Sprintf("Позиция склада №%d", number)
 	}
-	t := fmt.Sprintf("%d×%d×%d мм", l.HeightMM, l.WidthMM, l.LengthMM)
+	t := fmt.Sprintf("%d×%d×%d мм", l.WidthMM, l.HeightMM, l.LengthMM)
 	title := "Доска обрезная "
 	if l.BoardType == domain.BoardTypeUnedged {
 		title = "Необрезная доска "
 		if l.WidthMM == 0 {
 			t = fmt.Sprintf("%d мм × %d мм", l.HeightMM, l.LengthMM)
 		} else {
-			t = fmt.Sprintf("%d×%d×%d мм (сред. ширина)", l.HeightMM, l.WidthMM, l.LengthMM)
+			t += " (сред. ширина)"
 		}
 	}
 	if species != "" {
