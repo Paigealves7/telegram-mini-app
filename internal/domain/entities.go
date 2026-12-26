@@ -97,11 +97,12 @@ type OrganizationInvite struct {
 }
 
 type User struct {
-	ID           int64     `json:"id"`
-	Username     string    `json:"username"`
-	PasswordHash string    `json:"-"`
-	Role         Role      `json:"role"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID              int64     `json:"id"`
+	Username        string    `json:"username"`
+	PasswordHash    string    `json:"-"`
+	PasswordVersion int64     `json:"-"`
+	Role            Role      `json:"role"`
+	CreatedAt       time.Time `json:"created_at"`
 	// Имя и @username из Telegram (заполняются при входе через Telegram; в обычные ответы не попадают).
 	DisplayName string `json:"-"`
 	TGUsername  string `json:"-"`
@@ -242,6 +243,8 @@ type SaleItem struct {
 }
 
 type Sale struct {
+	LogItems      []LogTradeItem      `json:"log_items,omitempty"`
+	PoleItems     []PoleTradeItem     `json:"pole_items,omitempty"`
 	SaleNumber    int64               `json:"sale_number"`
 	ID            int64               `json:"id"`
 	OrderID       *int64              `json:"order_id,omitempty"`
@@ -252,6 +255,7 @@ type Sale struct {
 	DeliveryPrice float64             `json:"delivery_price"`
 	ExtraPrice    float64             `json:"extra_price"`
 	TotalVolume   float64             `json:"total_volume"`
+	ExpectedTotal *float64            `json:"-"`
 	TotalPrice    float64             `json:"total_price"`
 	CreatedBy     int64               `json:"created_by"`
 	CreatedAt     time.Time           `json:"created_at"`
@@ -268,36 +272,64 @@ const (
 	OrderStatusCanceled   OrderStatus = "canceled"
 )
 
+// BoardPick хранит фактический объём выбранных штук из одной партии.
+// При комплектации объём вычисляет сервер.
+type BoardPick struct {
+	BoardID  int64   `json:"board_id"`
+	Count    int     `json:"count"`
+	VolumeM3 float64 `json:"volume_m3"`
+}
+
+type OrderPacking struct {
+	FirewoodItem      *FirewoodOrderItem `json:"firewood_item,omitempty"`
+	LogItem           *LogTradeItem      `json:"log_item,omitempty"`
+	PoleItem          *PoleTradeItem     `json:"pole_item,omitempty"`
+	PoleItemID        int64              `json:"pole_item_id,omitempty"`
+	PackedCount       int                `json:"packed_count"`
+	ItemID            int64              `json:"item_id"`
+	Picks             []BoardPick        `json:"picks"`
+	Price             float64            `json:"price"`
+	ExpectedUpdatedAt time.Time          `json:"expected_updated_at"`
+}
+
 type OrderItem struct {
-	PositionNumber int64    `json:"position_number,omitempty"`
-	BoardType      string   `json:"board_type"`
-	Species        string   `json:"species"`
-	Grade          string   `json:"grade"`
-	HeightMM       int      `json:"height_mm"`
-	WidthMM        int      `json:"width_mm"`
-	LengthMM       int      `json:"length_mm"`
-	ID             int64    `json:"id"`
-	OrderID        int64    `json:"order_id"`
-	BoardID        int64    `json:"board_id,omitempty" validate:"omitempty,gt=0"`
-	LineTotal      *float64 `json:"line_total,omitempty"` // сумма исходных строк при группировке
-	Count          int      `json:"count" validate:"required,gt=0"`
-	VolumeM3       float64  `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
-	Price          float64  `json:"price" validate:"gte=0"`
+	PackedCount    int         `json:"packed_count"` // собрали вручную или при создании
+	ReadyCount     int         `json:"ready_count"`  // из собранного доступно сейчас
+	Picks          []BoardPick `json:"picks,omitempty"`
+	PositionNumber int64       `json:"position_number,omitempty"`
+	BoardType      string      `json:"board_type"`
+	Species        string      `json:"species"`
+	Grade          string      `json:"grade"`
+	HeightMM       int         `json:"height_mm"`
+	WidthMM        int         `json:"width_mm"`
+	LengthMM       int         `json:"length_mm"`
+	ID             int64       `json:"id"`
+	OrderID        int64       `json:"order_id"`
+	BoardID        int64       `json:"board_id,omitempty" validate:"omitempty,gt=0"`
+	LineTotal      *float64    `json:"line_total,omitempty"` // сумма исходных строк при группировке
+	Count          int         `json:"count" validate:"required,gt=0"`
+	VolumeM3       float64     `json:"volume_m3"` // считает сервер по складу; значение от клиента игнорируется
+	Price          float64     `json:"price" validate:"gte=0"`
 }
 
 type Order struct {
-	OrderNumber   int64               `json:"order_number"`
-	FirewoodItems []FirewoodOrderItem `json:"firewood_items,omitempty"`
-	ID            int64               `json:"id"`
-	MasterID      int64               `json:"master_id"`
-	ContractorID  int64               `json:"contractor_id"`
-	Notes         string              `json:"notes,omitempty"`
-	DeliveryPrice float64             `json:"delivery_price" validate:"gte=0"`
-	ExtraPrice    float64             `json:"extra_price" validate:"gte=0"`
-	Status        OrderStatus         `json:"status"`
-	CreatedAt     time.Time           `json:"created_at"`
-	UpdatedAt     time.Time           `json:"updated_at"`
-	Items         []OrderItem         `json:"items,omitempty"`
+	LogItems         []LogTradeItem      `json:"log_items,omitempty"`
+	PoleItems        []PoleTradeItem     `json:"pole_items,omitempty"`
+	Readiness        int                 `json:"readiness"`
+	MissingCount     int                 `json:"missing_count"`
+	MissingPositions int                 `json:"missing_positions"`
+	OrderNumber      int64               `json:"order_number"`
+	FirewoodItems    []FirewoodOrderItem `json:"firewood_items,omitempty"`
+	ID               int64               `json:"id"`
+	MasterID         int64               `json:"master_id"`
+	ContractorID     int64               `json:"contractor_id"`
+	Notes            string              `json:"notes,omitempty"`
+	DeliveryPrice    float64             `json:"delivery_price" validate:"gte=0"`
+	ExtraPrice       float64             `json:"extra_price" validate:"gte=0"`
+	Status           OrderStatus         `json:"status"`
+	CreatedAt        time.Time           `json:"created_at"`
+	UpdatedAt        time.Time           `json:"updated_at"`
+	Items            []OrderItem         `json:"items,omitempty"`
 	// Сумма заказа (позиции + доставка + допы) и сколько уже оплачено.
 	TotalPrice float64 `json:"total_price"`
 	PaidAmount float64 `json:"paid_amount"`
@@ -374,7 +406,21 @@ type DebtOrder struct {
 }
 
 type StatisticsSummary struct {
+	LogsCutVolume               float64               `json:"logs_cut_volume"`
+	LogsSoldVolume              float64               `json:"logs_sold_volume"`
+	LogsSoldAmount              float64               `json:"logs_sold_amount"`
+	LogsStockVolume             float64               `json:"logs_stock_volume"`
+	PolesSoldAmount             float64               `json:"poles_sold_amount"`
+	LogsCutCount                int64                 `json:"logs_cut_count"`
+	LogsSoldCount               int64                 `json:"logs_sold_count"`
+	LogsStockCount              int64                 `json:"logs_stock_count"`
+	PolesSoldCount              int64                 `json:"poles_sold_count"`
+	PolesStockCount             int64                 `json:"poles_stock_count"`
+	PolesCutCount               int64                 `json:"poles_cut_count"`
+	PolesReceivedCount          int64                 `json:"poles_received_count"`
+	PoleWasteMM                 int64                 `json:"pole_waste_mm"`
 	TotalBoardsProducedVolume   float64               `json:"total_boards_produced_volume"`
+	TotalLogsArrivedCount       int64                 `json:"total_logs_arrived_count"`
 	TotalLogsArrivedVolume      float64               `json:"total_logs_arrived_volume"`
 	TotalLogsSawedVolume        float64               `json:"total_logs_sawed_volume"`
 	TotalLogsSawedCount         int64                 `json:"total_logs_sawed_count"`

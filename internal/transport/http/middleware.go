@@ -71,6 +71,10 @@ func RefreshUser(repo *repository.Repository) func(http.Handler) http.Handler {
 				serverError(w, r, "не удалось проверить права пользователя", err)
 				return
 			}
+			if claims.PasswordVersion != user.PasswordVersion {
+				http.Error(w, "пароль изменён, войдите заново", http.StatusUnauthorized)
+				return
+			}
 			claims.setUser(user)
 			claims.OrganizationID, claims.OrganizationName = 0, ""
 			next.ServeHTTP(w, r)

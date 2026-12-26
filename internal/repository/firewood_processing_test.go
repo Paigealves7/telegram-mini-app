@@ -169,7 +169,7 @@ func TestOrganizationIsolation(t *testing.T) {
 			t.Fatalf("Первый заказ: %+v, ошибка: %v", order, err)
 		}
 	}
-	if err := r.DeleteUser(ctx, demo.ID, user.ID); err != nil {
+	if err := r.DeleteOrganizationMember(ctx, demo.ID, user.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.CreateInvite(ctx, demo.ID, "after-removal", domain.RoleWorker, 1, time.Now().Add(time.Hour), 0); err != nil {

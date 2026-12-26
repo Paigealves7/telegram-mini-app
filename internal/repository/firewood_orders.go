@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"fmt"
 
 	"telegram-mini-app/internal/domain"
 
@@ -21,9 +22,11 @@ func checkFirewoodOrderStock(ctx context.Context, tx pgx.Tx, orgID int64, items 
 	if err != nil {
 		return err
 	}
-	if requested["split"] > 0 && requested["split"] > domain.Litres(stock.SplitM3) ||
-		requested["round"] > 0 && requested["round"] > domain.Litres(stock.RoundM3) {
-		return ErrInsufficientStock
+	if missing := requested["split"] - max(domain.Litres(stock.SplitM3), 0); missing > 0 {
+		return fmt.Errorf("%w: не хватает %.3f м³ колотых дров", ErrInsufficientStock, domain.M3(missing))
+	}
+	if missing := requested["round"] - max(domain.Litres(stock.RoundM3), 0); missing > 0 {
+		return fmt.Errorf("%w: не хватает %.3f м³ чурбаков", ErrInsufficientStock, domain.M3(missing))
 	}
 	return nil
 }

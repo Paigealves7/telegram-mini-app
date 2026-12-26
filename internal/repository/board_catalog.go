@@ -68,22 +68,31 @@ func (s boardStock) add(b *domain.Board) {
 // Обе карты указывают на одни и те же остатки. Один запрос блокирует
 // и явно указанные партии, и все партии запрошенных групп в порядке id.
 func lockBoards(ctx context.Context, tx pgx.Tx, orgID int64, items []domain.OrderItem) (boardStock, error) {
+	return loadBoards(ctx, tx, orgID, items, true)
+}
+
+func loadBoards(ctx context.Context, tx pgx.Tx, orgID int64, items []domain.OrderItem, lock bool) (boardStock, error) {
 	stock := boardStock{make(map[int64]*domain.Board), make(map[boardSpec][]*domain.Board)}
 	if len(items) == 0 {
 		return stock, nil
 	}
 	var ids []int64
 	specs := make([]domain.OrderItem, 0)
+	seen := make(map[boardSpec]bool)
 	for _, i := range items {
 		if i.BoardID != 0 {
 			ids = append(ids, i.BoardID)
-		} else {
+		} else if key := specOf(i); !seen[key] {
+			// На странице заказов один размер встречается многократно.
+			// Не дублируем JOIN и не отправляем замеры партий обратно в БД.
+			seen[key] = true
+			i.Picks = nil
 			specs = append(specs, i)
 		}
 	}
 	// Раздельный поиск позволяет использовать первичный ключ для старых
 	// строк и частичный индекс каталога для досок с положительным остатком.
-	rows, err := tx.Query(ctx, `WITH wanted AS (
+	query := `WITH wanted AS (
 			SELECT unnest($2::bigint[]) AS id
 			UNION
 			SELECT batch.id
@@ -95,7 +104,11 @@ func lockBoards(ctx context.Context, tx pgx.Tx, orgID int64, items []domain.Orde
 		SELECT b.id, b.position_number, b.count, b.volume_m3,
 			b.species, b.grade, b.height_mm, b.width_mm, b.length_mm, b.board_type
 		FROM boards b JOIN wanted ON wanted.id = b.id
-		WHERE b.organization_id = $1 ORDER BY b.id ASC FOR UPDATE OF b`, orgID, ids, specs)
+		WHERE b.organization_id = $1 ORDER BY b.id ASC`
+	if lock {
+		query += " FOR UPDATE OF b"
+	}
+	rows, err := tx.Query(ctx, query, orgID, ids, specs)
 	if err != nil {
 		return stock, err
 	}

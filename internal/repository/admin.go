@@ -40,6 +40,7 @@ func clearDemoOperations(ctx context.Context, tx pgx.Tx, org *domain.Organizatio
 		return err
 	}
 	tables := []string{
+		"order_logs", "order_poles", "sale_logs", "sale_poles", "pole_adjustments", "poles", "pole_operations",
 		"order_payments", "order_boards", "order_firewood", "sale_boards", "sales", "orders",
 		"sawed_logs", "boards", "board_receipts", "sawing_operations", "log_items", "log_arrivals",
 		"firewood_processing", "firewood_arrivals", "stock_adjustments", "firewood_stock_adjustments",
@@ -89,7 +90,7 @@ func (r *Repository) SeedDemoData(ctx context.Context, orgID, actorID int64) err
 		if err := createOrderTx(ctx, tx, orgID, &first, []domain.OrderItem{{BoardID: boards[0].ID, Count: 20, Price: *boards[0].PricePerM3}}); err != nil {
 			return err
 		}
-		if _, err := r.completeOrderTx(ctx, tx, orgID, first.ID, actorID); err != nil {
+		if _, err := r.completeOrderTx(ctx, tx, orgID, first.ID, actorID, first.UpdatedAt); err != nil {
 			return err
 		}
 		if _, err := addPaymentTx(ctx, tx, orgID, first.ID, 15000, "Аванс по безналу", actorID); err != nil {
@@ -216,6 +217,17 @@ func reverseSale(ctx context.Context, tx pgx.Tx, orgID int64, id int64) error {
 		      FROM sale_boards WHERE organization_id = $1 AND sale_id=$2 GROUP BY board_id) s WHERE b.organization_id = $1 AND b.id=s.board_id`, orgID, id); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(ctx, `UPDATE log_items l SET remaining_count=l.remaining_count+a.count, remaining_volume_m3=l.remaining_volume_m3+a.volume_m3
+		FROM (SELECT log_id,SUM(count) AS count,SUM(volume_m3) AS volume_m3 FROM sale_logs
+		WHERE organization_id=$1 AND sale_id=$2 GROUP BY log_id) a
+		WHERE l.organization_id=$1 AND l.id=a.log_id`, orgID, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE poles p SET count=p.count+a.count
+		FROM (SELECT pole_id,SUM(count) AS count FROM sale_poles WHERE organization_id=$1 AND sale_id=$2 GROUP BY pole_id) a
+		WHERE p.organization_id=$1 AND p.id=a.pole_id`, orgID, id); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `DELETE FROM sales WHERE organization_id = $1 AND id=$2`, orgID, id)
 	return err
 }
@@ -236,12 +248,15 @@ func (r *Repository) DeleteLogArrival(ctx context.Context, orgID int64, id int64
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (
 			SELECT 1 FROM log_items li WHERE li.organization_id = $1 AND li.arrival_id=$2 AND (
 			    li.remaining_count <> li.count OR li.remaining_volume_m3 <> li.volume_m3
+			    OR EXISTS (SELECT 1 FROM order_logs a WHERE a.organization_id=$1 AND a.log_id=li.id)
+			    OR EXISTS (SELECT 1 FROM sale_logs a WHERE a.organization_id=$1 AND a.log_id=li.id)
+			    OR EXISTS (SELECT 1 FROM pole_operations p WHERE p.organization_id=$1 AND p.log_id=li.id)
 			    OR EXISTS (SELECT 1 FROM sawed_logs sl WHERE sl.organization_id = $1 AND sl.log_id=li.id))
 		)`, orgID, id).Scan(&used); err != nil {
 			return err
 		}
 		if used {
-			return fmt.Errorf("%w: часть брёвен из прихода уже израсходована", ErrOperationInUse)
+			return fmt.Errorf("%w: брёвна из прихода используются в заказе или уже израсходованы", ErrOperationInUse)
 		}
 		_, err := tx.Exec(ctx, `DELETE FROM log_arrivals WHERE organization_id = $1 AND id=$2`, orgID, id)
 		return err

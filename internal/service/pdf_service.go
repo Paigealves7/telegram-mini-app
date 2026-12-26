@@ -21,6 +21,7 @@ import (
 )
 
 var ErrPDFFonts = errors.New("шрифты для PDF не найдены на сервере")
+var ErrPDFOrderChanged = errors.New("заказ изменился во время подготовки накладной, сформируйте её заново")
 
 // OrderPDF — готовый документ.
 type OrderPDF struct {
@@ -84,7 +85,7 @@ func NewPDFService(repo pdfRepository, secret string) *PDFService {
 }
 
 func sampleOrder() *domain.Order {
-	return &domain.Order{ID: 1, ContractorID: 1, Status: domain.OrderStatusNew, CreatedAt: time.Now(), DeliveryPrice: 100, Notes: "проверка"}
+	return &domain.Order{ID: 1, ContractorID: 1, Status: domain.OrderStatusNew, Readiness: 100, CreatedAt: time.Now(), DeliveryPrice: 100, Notes: "проверка"}
 }
 
 func sampleLines() []domain.OrderLine {
@@ -207,6 +208,12 @@ func (s *PDFService) BuildOrderPDF(ctx context.Context, orgID, orderID int64) (*
 	if !current.CreatedAt.Equal(order.CreatedAt) {
 		return nil, repository.ErrOrderNotFound
 	}
+	// После изменения комплектации строки, плановая сумма и пометка в шапке
+	// должны относиться к одной версии заказа.
+	if !current.UpdatedAt.Equal(order.UpdatedAt) || current.Readiness != order.Readiness ||
+		current.TotalPrice != order.TotalPrice || current.PaidAmount != order.PaidAmount {
+		return nil, ErrPDFOrderChanged
+	}
 	number := order.OrderNumber
 	return &OrderPDF{Data: data, Filename: PDFFileName(number), OrderCreatedAt: order.CreatedAt, OrderNumber: number, OrganizationID: orgID}, nil
 }
@@ -232,7 +239,7 @@ var tableCols = []tableCol{
 	{12, "Ед.", "C"},
 	{18, "Кол-во, шт", "R"},
 	{22, "Объём, м³", "R"},
-	{28, "Цена за м³, руб.", "R"},
+	{28, "Цена, руб.", "R"},
 	{30, "Сумма, руб.", "R"},
 }
 
@@ -314,6 +321,11 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	pdf.SetTextColor(30, 30, 30)
 	pdf.SetFont(fontName, "B", 16)
 	pdf.CellFormat(contentW, 8, fmt.Sprintf("ТОВАРНАЯ НАКЛАДНАЯ № %d", order.OrderNumber), "", 1, "C", false, 0, "")
+	preliminary := order.Status != domain.OrderStatusCompleted && order.Readiness < 100
+	if preliminary {
+		pdf.SetFont(fontName, "B", 11)
+		pdf.CellFormat(contentW, 7, "Предварительный расчёт · заказ не укомплектован", "", 1, "C", false, 0, "")
+	}
 	date := order.CreatedAt.In(time.Local).Format("02.01.2006")
 	pdf.SetFont(fontName, "", 10)
 	pdf.CellFormat(contentW, 6, "от "+date, "", 1, "C", false, 0, "")
@@ -381,13 +393,16 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	drawHeader()
 
 	const rowH = 8.0
-	var totalLitres, totalCents int64
+	var totalLitres, totalCents, poleCount int64
+	hasVolume := false
 	if len(lines) == 0 {
 		pdf.SetFont(fontName, "", 9)
 		pdf.SetTextColor(120, 120, 120)
 		pdf.CellFormat(contentW, 10, "Позиции отсутствуют", "B", 1, "C", false, 0, "")
 	}
+	hasUnedged := false
 	for i, l := range lines {
+		hasUnedged = hasUnedged || l.BoardType == domain.BoardTypeUnedged
 		pdf.SetFont(fontName, "", 9)
 		titleLines := pdf.SplitText(clean(itemTitle(l)), tableCols[1].w)
 		rowH := max(rowH, 2+4*float64(len(titleLines)))
@@ -400,22 +415,30 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 		var lineCents int64
 		if l.LineTotal != nil {
 			lineCents = domain.Cents(*l.LineTotal)
+		} else if l.Kind == "pole" {
+			lineCents = domain.LineCents(l.Price, float64(l.Count))
 		} else {
 			lineCents = domain.LineCents(l.Price, l.VolumeM3)
 		}
-		totalLitres += domain.Litres(l.VolumeM3)
 		totalCents += lineCents
 
 		pdf.SetDrawColor(215, 215, 215)
 		pdf.SetLineWidth(0.2)
 		pdf.SetTextColor(30, 30, 30)
-		unit := "шт / м³"
-		if l.FirewoodKind != "" {
-			unit = "м³"
+		unit, volume, basis := "шт / м³", formatVolume(l.VolumeM3), "за м³"
+		if l.Kind == "pole" {
+			unit, volume, basis = "шт", "—", "за шт"
+			poleCount += l.Count
+		} else {
+			hasVolume = true
+			totalLitres += domain.Litres(l.VolumeM3)
+			if l.FirewoodKind != "" {
+				unit = "м³"
+			}
 		}
 		cells := []string{
 			strconv.Itoa(i + 1), "", unit, itemCount(l),
-			formatVolume(l.VolumeM3), formatMoney(l.Price), formatMoney(domain.Rubles(lineCents)),
+			volume, formatMoney(l.Price), formatMoney(domain.Rubles(lineCents)),
 		}
 		for j, c := range tableCols {
 			if j == 1 {
@@ -427,6 +450,19 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 					pdf.SetX(x)
 					pdf.CellFormat(c.w, 4, line, "", 1, "L", false, 0, "")
 				}
+				pdf.SetXY(x+c.w, y)
+				continue
+			}
+			if j == 5 {
+				// Отдельная строка для единицы цены оставляет место для крупных сумм.
+				x, y := pdf.GetXY()
+				pdf.CellFormat(c.w, rowH, "", "1", 0, "R", false, 0, "")
+				pdf.SetXY(x, y+rowH/2-4)
+				price := fitText(pdf, "", cells[j], c.w-2, 9)
+				pdf.CellFormat(c.w, 4, price, "", 0, "R", false, 0, "")
+				pdf.SetXY(x, y+rowH/2)
+				pdf.SetFont(fontName, "", 7)
+				pdf.CellFormat(c.w, 4, basis, "", 0, "R", false, 0, "")
 				pdf.SetXY(x+c.w, y)
 				continue
 			}
@@ -449,8 +485,17 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 	pdf.Ln(4)
 	totalsY := pdf.GetY()
 	pdf.SetFont(fontName, "", 9)
-	pdf.MultiCell(76, 5, fmt.Sprintf("Всего отпущено наименований: %d, общим объёмом %s м³ на сумму %s руб.",
-		len(lines), formatVolume(totalVol), formatMoney(grand)), "", "L", false)
+	summary := fmt.Sprintf("Наименований в заказе: %d.", len(lines))
+	if hasVolume {
+		summary += fmt.Sprintf(" Объём: %s м³.", formatVolume(totalVol))
+	}
+	if poleCount > 0 {
+		summary += fmt.Sprintf(" Столбы: %s шт.", formatInt(poleCount))
+	}
+	pdf.MultiCell(76, 5, summary+" На сумму "+formatMoney(grand)+" руб.", "", "L", false)
+	if preliminary && hasUnedged {
+		pdf.MultiCell(76, 5, "Указано заказанное количество. Объём необрезной доски учтён по замерам выбранных партий.", "", "L", false)
+	}
 	summaryEnd := pdf.GetY()
 	pdf.SetY(totalsY)
 
@@ -471,7 +516,9 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 		txt := fitText(pdf, style, value, valW-2, size)
 		pdf.CellFormat(valW, 8, txt, border, 1, "R", false, 0, "")
 	}
-	totalRow("Итого объём:", formatVolume(totalVol)+" м³", false)
+	if hasVolume {
+		totalRow("Итого объём:", formatVolume(totalVol)+" м³", false)
+	}
 	totalRow("Сумма по позициям:", formatMoney(domain.Rubles(totalCents))+" руб.", false)
 	if order.DeliveryPrice > 0 {
 		totalRow("Доставка:", formatMoney(order.DeliveryPrice)+" руб.", false)
@@ -480,10 +527,15 @@ func (s *PDFService) renderWith(fp *fontPair, order *domain.Order, lines []domai
 		totalRow("Дополнительно:", formatMoney(order.ExtraPrice)+" руб.", false)
 	}
 	pdf.Ln(1)
-	totalRow("ИТОГО К ОПЛАТЕ:", formatMoney(grand)+" руб.", true)
+	totalRow("ИТОГО ПО ЗАКАЗУ:", formatMoney(grand)+" руб.", true)
 	if paid > 0 {
 		totalRow("Оплачено:", formatMoney(paid)+" руб.", false)
-		totalRow("Остаток долга:", formatMoney(domain.Rubles(max(0, grandCents-domain.Cents(paid))))+" руб.", false)
+		balance := grandCents - domain.Cents(paid)
+		if balance < 0 {
+			totalRow("Переплата:", formatMoney(domain.Rubles(-balance))+" руб.", false)
+		} else {
+			totalRow("Остаток долга:", formatMoney(domain.Rubles(balance))+" руб.", false)
+		}
 	}
 	pdf.SetY(max(pdf.GetY(), summaryEnd))
 

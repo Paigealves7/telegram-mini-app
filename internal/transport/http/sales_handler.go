@@ -36,11 +36,14 @@ func (h *SalesHandler) GetList(w http.ResponseWriter, r *http.Request) {
 }
 
 type CreateSaleRequest struct {
-	ContractorID  int64              `json:"contractor_id" validate:"required,gt=0"`
-	TruckNumber   string             `json:"truck_number" validate:"required,max=20"`
-	DeliveryPrice float64            `json:"delivery_price" validate:"gte=0"`
-	ExtraPrice    float64            `json:"extra_price" validate:"gte=0"`
-	Items         []boardItemRequest `json:"items" validate:"required,min=1,dive"`
+	ExpectedTotal *float64               `json:"expected_total"`
+	LogItems      []domain.LogTradeItem  `json:"log_items" validate:"max=100,dive"`
+	PoleItems     []domain.PoleTradeItem `json:"pole_items" validate:"max=100,dive"`
+	ContractorID  int64                  `json:"contractor_id" validate:"required,gt=0"`
+	TruckNumber   string                 `json:"truck_number" validate:"required,max=20"`
+	DeliveryPrice float64                `json:"delivery_price" validate:"gte=0"`
+	ExtraPrice    float64                `json:"extra_price" validate:"gte=0"`
+	Items         []boardItemRequest     `json:"items" validate:"max=100,dive"`
 }
 
 func (h *SalesHandler) CreateSale(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +57,11 @@ func (h *SalesHandler) CreateSale(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !validateBoardItems(w, req.Items) {
+	if len(req.Items)+len(req.LogItems)+len(req.PoleItems) == 0 {
+		http.Error(w, "добавьте товары для продажи", http.StatusBadRequest)
+		return
+	}
+	if !validateBoardItems(w, req.Items) || !validateTimberItems(w, req.LogItems, req.PoleItems) {
 		return
 	}
 	if err := Validate.Struct(req); err != nil {
@@ -69,7 +76,13 @@ func (h *SalesHandler) CreateSale(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.ExpectedTotal == nil || !domain.ValidMoney(*req.ExpectedTotal) {
+		http.Error(w, "Укажите подтверждённую сумму продажи с точностью до копейки", http.StatusBadRequest)
+		return
+	}
 	sale := &domain.Sale{
+		ExpectedTotal: req.ExpectedTotal,
+		LogItems:      req.LogItems, PoleItems: req.PoleItems,
 		ContractorID:  req.ContractorID,
 		TruckNumber:   req.TruckNumber,
 		DeliveryPrice: req.DeliveryPrice,
@@ -86,7 +99,7 @@ func (h *SalesHandler) CreateSale(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.service.CreateSale(r.Context(), orgID, sale, items)
 	if err != nil {
-		respondError(w, r, "не удалось провести продажу", err)
+		tradeError(w, r, "не удалось провести продажу", err)
 		return
 	}
 

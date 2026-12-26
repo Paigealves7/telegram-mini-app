@@ -30,11 +30,13 @@ type Claims struct {
 	UserID           int64  `json:"user_id"`
 	Role             string `json:"role"`
 	IsSuperAdmin     bool   `json:"is_super_admin"`
+	PasswordVersion  int64  `json:"password_version,omitempty"`
 	jwt.RegisteredClaims
 }
 
 func (c *Claims) setUser(u *domain.User) {
 	c.UserID = u.ID
+	c.PasswordVersion = u.PasswordVersion
 	c.Role = string(u.Role)
 	c.IsSuperAdmin = u.IsSuperAdmin()
 }
@@ -92,8 +94,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 }
 
 type employeeRegistrar interface {
-	CreateUser(context.Context, string, string, domain.Role) (*domain.User, error)
-	AddOrganizationMember(context.Context, int64, int64, domain.Role) error
+	CreateStaffWebUser(context.Context, int64, int64, string, string, domain.Role) (*domain.User, error)
 }
 
 func registerEmployee(w http.ResponseWriter, r *http.Request, repo employeeRegistrar) {
@@ -134,24 +135,18 @@ func registerEmployee(w http.ResponseWriter, r *http.Request, repo employeeRegis
 		return
 	}
 
-	ctx := r.Context()
-	user, err := repo.CreateUser(ctx, req.Username, hashedPassword, req.Role)
+	user, err := repo.CreateStaffWebUser(r.Context(), actor.OrganizationID, actor.UserID, req.Username, hashedPassword, req.Role)
 	if err != nil {
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if errors.Is(err, repository.ErrWebUserProtected) {
+			http.Error(w, "недостаточно прав для создания сотрудника", http.StatusForbidden)
+			return
+		}
+		if errors.Is(err, repository.ErrOrganizationMemberExists) || (errors.As(err, &pgErr) && pgErr.Code == "23505") {
 			http.Error(w, "Логин занят. Чтобы подключить действующего пользователя, передайте ему код приглашения.", http.StatusConflict)
 			return
 		}
 		serverError(w, r, "не удалось создать пользователя", err)
-		return
-	}
-	if err := repo.AddOrganizationMember(ctx, actor.OrganizationID, user.ID, req.Role); err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			http.Error(w, "пользователь уже состоит в организации", http.StatusConflict)
-			return
-		}
-		serverError(w, r, "не удалось добавить пользователя в организацию", err)
 		return
 	}
 	user.Role = req.Role

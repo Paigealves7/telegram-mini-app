@@ -58,7 +58,6 @@ func newBotUsernameLookup(botToken string) func(context.Context) string {
 }
 
 func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http.Handler {
-	startedAt := time.Now()
 	// 1. Читаем секреты ОДИН раз при старте
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
@@ -73,6 +72,11 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 	// Диагностика: какому боту принадлежит токен. Сравни с ботом, через который открываешь Mini App.
 	botUsername := newBotUsernameLookup(botToken)
 	botUsername(context.Background())
+	return buildRouter(db, backups, jwtSecret, botToken, botUsername)
+}
+
+func buildRouter(db *pgxpool.Pool, backups *service.BackupService, jwtSecret, botToken string, botUsername func(context.Context) string) http.Handler {
+	startedAt := time.Now()
 
 	r := chi.NewRouter()
 
@@ -107,6 +111,7 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 	authHandler := NewAuthHandler(repo, jwtSecret)
 	arrivalHandler := NewArrivalHandler(repo)
 	sawingHandler := NewSawingHandler(repo)
+	poles := PoleHandler{repo: repo}
 
 	// В SalesHandler теперь передаем Service, а не Repo
 	salesHandler := NewSalesHandler(salesService, repo)
@@ -221,6 +226,9 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 
 			r.Get("/boards", boardHandler.GetList)
 			r.Get("/logs", logHandler.GetList)
+			r.Get("/poles", poles.Stock)
+			r.Get("/pole-operations", poles.List)
+			r.Post("/pole-operations", poles.Create)
 			r.Get("/firewood/stock", firewoodHandler.GetStock)
 			r.Get("/firewood/settings", firewoodHandler.GetSettings)
 			r.Get("/firewood/processing", firewoodHandler.GetProcessing)
@@ -230,11 +238,11 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 				r.Use(RequireSuperAdmin)
 				admin := AdminHandler{repo: repo}
 				r.Post("/admin/reset-test-data", admin.ResetTestData)
-				r.Delete("/users/{id}", staffHandler.Delete)
 				r.Delete("/orders/{id}", deleteOperation(repo.DeleteOrder))
 				r.Delete("/arrivals/{id}", deleteOperation(repo.DeleteLogArrival))
 				r.Delete("/firewood/arrivals/{id}", deleteOperation(repo.DeleteFirewoodArrival))
 				r.Delete("/sawing/{id}", deleteOperation(repo.DeleteSawing))
+				r.Delete("/pole-operations/{id}", deleteOperation(repo.DeletePoleOperation))
 				r.Delete("/sales/{id}", deleteOperation(repo.DeleteSale))
 				r.Put("/boards/{id}", admin.UpdateBoard)
 				r.Put("/firewood/stock", admin.SetFirewoodStock)
@@ -252,7 +260,9 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 				r.Get("/sales", salesHandler.GetList)
 				r.Post("/sales", salesHandler.CreateSale)
 				r.Get("/orders", orderHandler.GetOrders)
+				r.Get("/orders/{id}", orderHandler.GetOrder)
 				r.Post("/orders", orderHandler.CreateOrder)
+				r.Put("/orders/{id}/items", orderHandler.PackOrder)
 				r.Put("/orders/{id}/complete", orderHandler.CompleteOrder)
 				r.Put("/orders/{id}/status", orderHandler.UpdateStatus)
 				r.Get("/orders/{id}/payments", paymentHandler.List)
@@ -284,8 +294,10 @@ func NewRouterWithBackups(db *pgxpool.Pool, backups *service.BackupService) http
 				r.Delete("/contractors/{id}", dictHandler.DeleteContractor)
 				r.Delete("/payments/{id}", paymentHandler.Delete)
 				r.Post("/stock/adjust", stockHandler.Adjust)
+				r.Post("/poles/{id}/adjust", poles.Adjust)
 				r.Get("/stock/adjustments", stockHandler.List)
 				r.Get("/users", staffHandler.List)
+				r.Delete("/users/{id}", staffHandler.Delete)
 				r.Put("/users/{id}/role", staffHandler.SetRole)
 				r.Put("/users/{id}/password", staffHandler.SetPassword)
 			})

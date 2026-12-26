@@ -1,8 +1,10 @@
 package domain
 
 // OrderLine — строка накладной с характеристиками товара на момент заказа.
-// Price — цена за 1 м³.
+// Price — цена за штуку для столбов, за м³ для остальных товаров.
 type OrderLine struct {
+	Kind           string
+	DiameterMM     int64
 	FirewoodKind   string
 	BoardID        int64
 	PositionNumber int64

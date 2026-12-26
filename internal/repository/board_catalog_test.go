@@ -2,6 +2,7 @@ package repository
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"telegram-mini-app/internal/domain"
@@ -80,8 +81,9 @@ func TestMergeCatalogItemsPreservesFIFO(t *testing.T) {
 	b, otherPrice, legacy := a, a, a
 	b.Grade, otherPrice.Price, legacy.BoardID = "2", 14000, 50
 	items, err := mergeCatalogItems([]domain.OrderItem{a, b, a, otherPrice, a, legacy, a})
-	if err != nil || len(items) != 6 || items[0].Count != 2 || items[1] != b ||
-		items[2] != otherPrice || items[3] != a || items[4] != legacy || items[5] != a {
+	merged := a
+	merged.Count = 2
+	if err != nil || !reflect.DeepEqual(items, []domain.OrderItem{merged, b, otherPrice, a, legacy, a}) {
 		t.Fatalf("порядок строк: %+v, %v", items, err)
 	}
 }

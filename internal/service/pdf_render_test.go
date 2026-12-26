@@ -66,6 +66,42 @@ func TestRenderCatalogOrderPDF(t *testing.T) {
 	})
 }
 
+func TestPackingOrderPDF(t *testing.T) {
+	dir := findFontDir()
+	if dir == "" {
+		t.Skip("шрифты DejaVu не найдены (задайте PDF_FONT_DIR)")
+	}
+	s := &PDFService{}
+	s.initFonts(dir)
+	if s.active == nil {
+		t.Fatal(s.fontErr)
+	}
+	order := &domain.Order{Status: domain.OrderStatusNew, CreatedAt: time.Now()}
+	render := func(lines []domain.OrderLine, paid float64) []byte {
+		t.Helper()
+		data, err := s.renderWith(s.active, order, lines, "Клиент", "Мастер", paid, "Склад", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	checkPDFPage(t, render(nil, 0), map[string]int{
+		"Предварительный расчёт": 1, "Позиции отсутствуют": 1,
+	})
+	lines := []domain.OrderLine{{
+		BoardType: domain.BoardTypeUnedged, Species: "Ольха", Grade: "2",
+		HeightMM: 25, LengthMM: 3400, Count: 2, Price: 1000,
+	}}
+	checkPDFPage(t, render(lines, 0), map[string]int{
+		"заказ не укомплектован": 1, "Ольха": 1, "0,000": 3,
+	})
+	order.Readiness = 100
+	lines[0].VolumeM3 = .089
+	checkPDFPage(t, render(lines, 100), map[string]int{
+		"Предварительный расчёт": 0, "Переплата:": 1, "11,00": 1, "Остаток долга:": 0,
+	})
+}
+
 func checkPDFPage(t *testing.T, data []byte, occurrences map[string]int) {
 	t.Helper()
 	// Ищем только в потоке первой страницы, исключая двоичные файлы шрифтов.
@@ -125,4 +161,38 @@ func TestRenderPDF(t *testing.T) {
 		}
 		t.Log(fmt.Sprintf("%d позиций -> %d байт", n, len(data)))
 	}
+}
+
+func TestRenderTimberOrderPDF(t *testing.T) {
+	log := domain.OrderLine{Kind: "log", Species: "Сосна", LengthMM: 6000, DiameterMM: 240, Count: 1, VolumeM3: .320, Price: 6000}
+	pole := domain.OrderLine{Kind: "pole", Species: "Сосна", LengthMM: 3000, DiameterMM: 180, Count: 3, Price: 105.27}
+	short := domain.OrderLine{Kind: "pole", Species: "Ель", LengthMM: 2500, Count: 1}
+	if itemTitle(log) != "Бревно Сосна Ø240 мм · 6 м" || itemTitle(pole) != "Столб Сосна 3 м · Ø180 мм" || itemTitle(short) != "Столб Ель 2,5 м" {
+		t.Fatalf("наименования %q %q %q", itemTitle(log), itemTitle(pole), itemTitle(short))
+	}
+	dir := findFontDir()
+	if dir == "" {
+		t.Skip("укажите PDF_FONT_DIR")
+	}
+	s := &PDFService{}
+	s.initFonts(dir)
+	if s.active == nil {
+		t.Fatal(s.fontErr)
+	}
+	render := func(lines []domain.OrderLine) []byte {
+		t.Helper()
+		data, err := s.renderWith(s.active, sampleOrder(), lines, "Клиент", "Мастер", 85.81, "Склад", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	lines := append(sampleLines(), log, pole, domain.OrderLine{FirewoodKind: "round", VolumeM3: .25, Price: 2000})
+	checkPDFPage(t, render(lines), map[string]int{
+		"Ø240": 1, "Ø180": 1, "за м³": 3, "за шт": 1, "шт / м³": 2,
+		"315,81": 1, "1,020": 2, formatMoney(6885.81): 2, formatMoney(6800): 1,
+	})
+	checkPDFPage(t, render([]domain.OrderLine{pole}), map[string]int{
+		"за шт": 1, "за м³": 0, "0,000": 0, "Итого объём": 0, "—": 1, "415,81": 2,
+	})
 }

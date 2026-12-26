@@ -43,6 +43,10 @@ func (r *Repository) GetOrderLines(ctx context.Context, orgID int64, orderID int
 	if err != nil {
 		return nil, err
 	}
+	o := domain.Order{ID: orderID}
+	if err := loadTimber(ctx, r.db, orgID, []int64{orderID}, map[int64]*domain.Order{orderID: &o}); err != nil {
+		return nil, err
+	}
 	var status domain.OrderStatus
 	if err := r.db.QueryRow(ctx, `SELECT status FROM orders WHERE organization_id = $1 AND id = $2`, orgID, orderID).Scan(&status); err != nil {
 		return nil, err
@@ -50,13 +54,19 @@ func (r *Repository) GetOrderLines(ctx context.Context, orgID int64, orderID int
 	if status == domain.OrderStatusCanceled {
 		return nil, ErrOrderCanceledPDF
 	}
-	lines := make([]domain.OrderLine, 0, len(boards)+len(firewood))
+	lines := make([]domain.OrderLine, 0, len(boards)+len(o.LogItems)+len(o.PoleItems)+len(firewood))
 	for _, b := range boards {
 		lines = append(lines, domain.OrderLine{
 			BoardID: b.BoardID, PositionNumber: b.PositionNumber, Species: b.Species, Grade: b.Grade, BoardType: b.BoardType,
 			HeightMM: int64(b.HeightMM), WidthMM: int64(b.WidthMM), LengthMM: int64(b.LengthMM),
 			Count: int64(b.Count), VolumeM3: b.VolumeM3, Price: b.Price, LineTotal: b.LineTotal,
 		})
+	}
+	for _, i := range o.LogItems {
+		lines = append(lines, domain.OrderLine{Kind: "log", PositionNumber: i.PositionNumber, Species: i.Species, LengthMM: int64(i.LengthMM), DiameterMM: int64(i.DiameterMM), Count: int64(i.Count), VolumeM3: i.VolumeM3, Price: i.Price, LineTotal: &i.Amount})
+	}
+	for _, i := range o.PoleItems {
+		lines = append(lines, domain.OrderLine{Kind: "pole", Species: i.Species, LengthMM: int64(i.LengthMM), DiameterMM: int64(i.DiameterMM), Count: int64(i.Count), Price: i.Price, LineTotal: &i.Amount})
 	}
 	for _, f := range firewood {
 		lines = append(lines, domain.OrderLine{FirewoodKind: f.Kind, VolumeM3: f.VolumeM3, Price: f.Price})

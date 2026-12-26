@@ -10,6 +10,9 @@ const calculate = Function('D', 'boardLabel', 'hasInvalidPDFText', 'FW_NAMES',
   section('const boardGroupKey =', 'const logGroupKey =') +
   section('const osum =', 'const payTxt =') +
   section('const positiveInt =', 'const rounded =') +
+  'const lenM = mm => mm/1000 + " м";' +
+  section('const poleSpec =', 'function timberLines(') +
+  section('function poleData(', 'function selectPoleLog(') +
   section('function takeBoardLitres(', 'const orderSummary =') +
   section('function mergeCart(', 'function readCart(') +
   'return {orderDraft, cents, oDue, boardGroupKey, groupBoards, mergeCart};');
@@ -82,13 +85,82 @@ test('Нехватка считается суммарно по сортам с 
   const second = {...edged,grade:'2'};
   const batches = [{...edged,id:1,count:4,volume_m3:.034}, {...second,id:2,count:6,volume_m3:.051}];
   const d = catalogDraft(batches, [[edged,3,1000], [second,7,1500], [edged,3,2000]]);
-  assert.ok(d.error);
-  assert.deepEqual(d.stock.map(s => [s.amount-s.available,s.missingLitres]), [[2,17],[1,9]]);
-  assert.equal(catalogDraft([], [[unedged,3,1000]]).stock[0].missingLitres, null);
+  assert.equal(d.error, '');
+  assert.deepEqual(d.stock.map(s => [s.short,s.amount-s.available]), [[true,2],[true,1]]);
+  assert.equal(d.volume, .112);
+  assert.equal(d.total, 168);
+});
+
+test('Заказ без строк и необрезная до замера не требуют наличия', () => {
+  for (const rows of [[], [[unedged,3,1000]]]) {
+    const d = catalogDraft([], rows);
+    assert.equal(d.error, '');
+    assert.equal(d.volume, 0);
+    assert.equal(d.total, 0);
+  }
+  const d = catalogDraft([{...unedged,id:1,count:2,volume_m3:.051}], [[unedged,5,1000]]);
+  assert.equal(d.error, '');
+  assert.equal(d.total, 51);
+  assert.equal(d.volume, .051);
+  assert.equal(d.count, 5);
+  assert.equal(d.stock[0].short, true);
 });
 
 test('Нельзя провести две отдельные партии по пол-литра с нулевой долей во второй', () => {
   const small = {...edged,height_mm:10,width_mm:50,length_mm:1000};
   const batches = [1,2].map(id => ({...small,id,count:1,volume_m3:.001}));
   assert.ok(catalogDraft(batches, [[small,2,1000]]).invalid);
+});
+
+test('Брёвна считаются по литрам, столбы по штукам даже без наличия', () => {
+  const log = {id: 7, count: 3, volume_m3: 1, species:'Сосна', length_mm:6000, diameter_mm:240};
+  const whole = {type:'whole', log_id:7, cnt:1, price:100.50};
+  const pole = {type:'pole', species:'Сосна', len:2500, dia:0, cnt:3, price:100.01};
+  const {orderDraft} = calculate({logs:[log], poles:[], boards:[board], con:{}, fw:{split_m3:1}},
+    () => 'Доска', () => false, {split:'Колотые'});
+  const result = orderDraft({...draft,rows:[...draft.rows,whole,pole]});
+  assert.equal(result.error, '');
+  assert.equal(result.volume, 0.359);
+  assert.equal(result.total, 654.51);
+  assert.equal(result.stock.find(s => s.pole).short, true);
+  assert.ok(orderDraft({...draft,rows:[whole,whole]}).error);
+  assert.ok(orderDraft({...draft,rows:[{...whole,cnt:4}]}).error);
+  assert.ok(orderDraft({...draft,rows:[{...pole,cnt:1.5}]}).error);
+  assert.equal(log.count,3);
+});
+
+test('При подборе столбов вычитается вся комплектация других строк', () => {
+  const current = {id:1,count:5,packed_count:2,ready_count:2};
+  const other = {id:2,count:4,packed_count:4,ready_count:1};
+  const form = {packing:{type:'pole',order:{pole_items:[current,other]},poles:new Map([['key',{count:5}]])}};
+  const fields = Function('$','poleKey','sum','esc','poleLabel','countText','moneyText','packingPreview',
+    section('function packExtraFields(', 'function packExtraPreview(')+'return packExtraFields;');
+  const str = String;
+  fields(()=>({value:'1'}),()=>'key',(rows,key)=>rows.reduce((n,r)=>n+r[key],0),str,str,str,str,()=>{})(form);
+  assert.equal(form.packing.available,1);
+});
+
+test('Завершение передаёт версию показанного заказа и обновляет список при конфликте', async () => {
+  const version = '2026-12-26T12:34:56.123456Z', messages = [];
+  let request;
+  const complete = Function('api','notify','toast','show','S','staleRequest',
+    section('async function doComplete(', 'function pdfSheet(')+'return doComplete;')(
+    async (url,opts)=>{request=[url,opts.method,JSON.parse(opts.body)]; throw {status:409,message:'Заказ изменён'};},
+    ()=>{},message=>messages.push(message),view=>messages.push(view),{cur:'orders'},{});
+  await complete(7,{dataset:{updatedAt:version},classList:{add(){}}});
+  assert.deepEqual(request,['/orders/7/complete','PUT',{expected_updated_at:version}]);
+  assert.deepEqual(messages,['Заказ изменён','orders']);
+});
+
+test('Прямая продажа отправляет подтверждённую сумму с доплатами', async () => {
+  const form = {cart:{},isConnected:true,value:'А123'};
+  let request;
+  const sell = Function('$','orgEpoch','vals','orderDraft','canOrd','hasInvalidPDFText','FORMS','ask','D',
+    'moneyText','FK','api','notify','toast','S','go',
+    section('function canSellNow(', 'function orderPreview(')+'return sellNow;')(
+    ()=>form,1,()=>({con:1,rows:[{type:'board'}]}),()=>({total:120.01,stock:[]}),()=>true,()=>false,
+    {order:{body:()=>({delivery_price:20})}},async()=>true,{con:{1:'Клиент'}},String,'order',
+    async (_,opts)=>{request=JSON.parse(opts.body);},()=>{},()=>{},{},()=>{});
+  await sell(null,{});
+  assert.equal(request.expected_total,120.01);
 });

@@ -32,6 +32,20 @@ func TestBoardItemInput(t *testing.T) {
 	}
 }
 
+func TestDirectSaleRequiresConfirmedTotal(t *testing.T) {
+	var sales SalesHandler
+	for _, field := range []string{"", `,"expected_total":-1`, `,"expected_total":1.005`} {
+		body := `{"contractor_id":1,"truck_number":"А123","items":[{"board_id":1,"count":1,"price":100}]` + field + "}"
+		r := httptest.NewRequest("POST", "/sales", strings.NewReader(body))
+		ctx := context.WithValue(r.Context(), UserContextKey, &Claims{UserID: 1, OrganizationID: 1})
+		w := httptest.NewRecorder()
+		sales.CreateSale(w, r.WithContext(ctx))
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "подтверждённую сумму") {
+			t.Fatalf("%s: %d %q", field, w.Code, w.Body.String())
+		}
+	}
+}
+
 func TestBoardItemRejectedBeforeDB(t *testing.T) {
 	var orders OrderHandler
 	var sales SalesHandler

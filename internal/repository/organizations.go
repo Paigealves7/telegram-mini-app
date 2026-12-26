@@ -395,7 +395,7 @@ func (r *Repository) AcceptInvite(ctx context.Context, codeHash string, userID i
 
 	// Удаление сотрудника использует ту же блокировку аккаунта перед записью в список исключений.
 	var username string
-	if err := tx.QueryRow(ctx, `SELECT username FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&username); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(login_alias, username) FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&username); err != nil {
 		return nil, err
 	}
 	var deleted bool
@@ -440,7 +440,7 @@ func protectedWebUser(user *domain.User) bool {
 }
 
 // findOrCreateWebUser returns an existing account locked for credential and membership changes.
-func findOrCreateWebUser(ctx context.Context, tx pgx.Tx, username, passwordHash string, role domain.Role) (*domain.User, bool, error) {
+func findOrCreateWebUser(ctx context.Context, tx pgx.Tx, orgID int64, username, passwordHash string, role domain.Role) (*domain.User, bool, error) {
 	var user domain.User
 	if protectedWebUser(&domain.User{Username: username}) {
 		return nil, false, ErrWebUserProtected
@@ -450,9 +450,9 @@ func findOrCreateWebUser(ctx context.Context, tx pgx.Tx, username, passwordHash 
 		if err != nil {
 			return nil, false, err
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO users (id, username, password_hash, role) VALUES ($1, $2, $3, $4)
-			ON CONFLICT (username) DO NOTHING RETURNING id, username, password_hash, role, created_at`,
-			id, username, passwordHash, role).
+		err = tx.QueryRow(ctx, `INSERT INTO users (id, username, password_hash, role, created_organization_id) VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT ((COALESCE(login_alias, username))) DO NOTHING RETURNING id, username, password_hash, role, created_at`,
+			id, username, passwordHash, role, orgID).
 			Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt)
 		if err == nil {
 			return &user, true, nil
@@ -461,8 +461,9 @@ func findOrCreateWebUser(ctx context.Context, tx pgx.Tx, username, passwordHash 
 			return nil, false, err
 		}
 	}
-	err := tx.QueryRow(ctx, `SELECT id, username, password_hash, role, created_at FROM users WHERE username = $1 FOR UPDATE`, username).
-		Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt)
+	err := tx.QueryRow(ctx, `SELECT id, COALESCE(login_alias, username), password_hash, role, created_at, password_version
+		FROM users WHERE COALESCE(login_alias, username) = $1 FOR UPDATE`, username).
+		Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt, &user.PasswordVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, ErrWebUserNotFound
 	}
@@ -498,7 +499,7 @@ func (r *Repository) RegisterWithInvite(ctx context.Context, codeHash, username,
 	if err != nil {
 		return nil, 0, err
 	}
-	user, created, err := findOrCreateWebUser(ctx, tx, username, passwordHash, invite.Role)
+	user, created, err := findOrCreateWebUser(ctx, tx, invite.OrganizationID, username, passwordHash, invite.Role)
 	if errors.Is(err, ErrWebUserProtected) || errors.Is(err, ErrWebUserNotFound) {
 		return nil, 0, ErrInviteCredentials
 	}
@@ -521,6 +522,66 @@ func (r *Repository) RegisterWithInvite(ctx context.Context, codeHash, username,
 	return user, invite.OrganizationID, nil
 }
 
+// findOrCreateWebUser уже заблокировал users, исключив добавление членства.
+func checkLoginReuse(ctx context.Context, tx pgx.Tx, orgID, userID int64) error {
+	var reusable bool
+	err := tx.QueryRow(ctx, `SELECT created_organization_id IS NOT DISTINCT FROM $2
+		AND NOT EXISTS (SELECT 1 FROM organization_members WHERE user_id=$1)
+		FROM users WHERE id=$1`, userID, orgID).Scan(&reusable)
+	if err != nil {
+		return err
+	}
+	if !reusable {
+		return ErrOrganizationMemberExists
+	}
+	return nil
+}
+
+func (r *Repository) CreateStaffWebUser(ctx context.Context, orgID, actorID int64, username, passwordHash string, role domain.Role) (*domain.User, error) {
+	tx, err := r.beginOrgWrite(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	admin, err := lockStaffActor(ctx, tx, orgID, actorID)
+	if err != nil {
+		return nil, err
+	}
+	if !admin && role != domain.RoleMaster && role != domain.RoleWorker {
+		return nil, ErrWebUserProtected
+	}
+	if passwordHash == "" {
+		return nil, ErrWebUserNotFound
+	}
+	user, created, err := findOrCreateWebUser(ctx, tx, orgID, username, passwordHash, role)
+	if errors.Is(err, ErrWebUserProtected) {
+		return nil, ErrOrganizationMemberExists
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !created {
+		if err := checkLoginReuse(ctx, tx, orgID, user.ID); err != nil {
+			return nil, err
+		}
+		_, err = tx.Exec(ctx, `UPDATE users SET password_hash=$2, role=$3,
+			password_version=password_version+1 WHERE id=$1`, user.ID, passwordHash, role)
+		if err != nil {
+			return nil, err
+		}
+		user.PasswordHash, user.Role = passwordHash, role
+		user.PasswordVersion++
+	}
+	if err := insertWebMembership(ctx, tx, orgID, user.ID, role); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return user, nil
+}
+
 func (r *Repository) CreateOrganizationWebUser(ctx context.Context, orgID int64, username, passwordHash string, role domain.Role) (*domain.User, error) {
 	tx, err := r.beginOrganizationWrite(ctx, orgID, false)
 	if err != nil {
@@ -528,18 +589,22 @@ func (r *Repository) CreateOrganizationWebUser(ctx context.Context, orgID int64,
 	}
 	defer tx.Rollback(ctx)
 
-	user, created, err := findOrCreateWebUser(ctx, tx, username, passwordHash, role)
+	user, created, err := findOrCreateWebUser(ctx, tx, orgID, username, passwordHash, role)
 	if err != nil {
 		return nil, err
 	}
-	if err := insertWebMembership(ctx, tx, orgID, user.ID, role); err != nil {
-		return nil, err
-	}
 	if !created && passwordHash != "" {
-		if _, err := tx.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, user.ID, passwordHash); err != nil {
+		if err := checkLoginReuse(ctx, tx, orgID, user.ID); err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE users SET password_hash = $2, password_version = password_version + 1 WHERE id = $1`, user.ID, passwordHash); err != nil {
 			return nil, err
 		}
 		user.PasswordHash = passwordHash
+		user.PasswordVersion++
+	}
+	if err := insertWebMembership(ctx, tx, orgID, user.ID, role); err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
@@ -556,7 +621,7 @@ func (r *Repository) UpdateOrganizationUserPassword(ctx context.Context, orgID, 
 	defer tx.Rollback(ctx)
 
 	user := domain.User{ID: userID}
-	err = tx.QueryRow(ctx, `SELECT username, password_hash FROM users WHERE id = $1 AND EXISTS (
+	err = tx.QueryRow(ctx, `SELECT COALESCE(login_alias, username), password_hash FROM users WHERE id = $1 AND EXISTS (
 		SELECT 1 FROM organization_members WHERE organization_id = $2 AND user_id = $1
 	) FOR UPDATE`, userID, orgID).Scan(&user.Username, &user.PasswordHash)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -569,7 +634,7 @@ func (r *Repository) UpdateOrganizationUserPassword(ctx context.Context, orgID, 
 		return false, ErrWebUserProtected
 	}
 	// Повторная проверка членства учитывает удаление, завершившееся во время ожидания блокировки пользователя.
-	tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $3 WHERE id = $1 AND EXISTS (
+	tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $3, password_version = password_version + 1 WHERE id = $1 AND EXISTS (
 		SELECT 1 FROM organization_members WHERE organization_id = $2 AND user_id = $1
 	)`, userID, orgID, passwordHash)
 	if err != nil {

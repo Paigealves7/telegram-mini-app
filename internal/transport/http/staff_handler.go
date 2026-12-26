@@ -319,39 +319,53 @@ func (h *StaffHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "нельзя удалить собственный аккаунт", http.StatusForbidden)
 		return
 	}
-	adminResult(w, r, "не удалось удалить сотрудника", h.repo.DeleteUser(r.Context(), orgID, id))
+	err := h.repo.DeleteStaffMember(r.Context(), orgID, id, actor.UserID)
+	if err != nil {
+		staffError(w, r, "не удалось удалить сотрудника", err)
+		return
+	}
+	log.Printf("STAFF: пользователь %d удалил сотрудника %d из организации %d", actor.UserID, id, orgID)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func staffError(w http.ResponseWriter, r *http.Request, message string, err error) {
+	switch {
+	case errors.Is(err, repository.ErrWebUserProtected):
+		http.Error(w, "недостаточно прав для управления этим сотрудником", http.StatusForbidden)
+	case errors.Is(err, repository.ErrSharedWebUser):
+		http.Error(w, err.Error(), http.StatusConflict)
+	case errors.Is(err, pgx.ErrNoRows), errors.Is(err, repository.ErrOrganizationMembershipNotFound):
+		http.Error(w, "сотрудник не найден в лесопилке", http.StatusNotFound)
+	default:
+		serverError(w, r, message, err)
+	}
 }
 
 // SetPassword: новый пароль для аккаунта с паролем. У Telegram-аккаунтов пароля нет.
 func (h *StaffHandler) SetPassword(w http.ResponseWriter, r *http.Request) {
-	actor, ok := currentUser(r)
-	if !ok || !actor.IsSuperAdmin {
-		http.Error(w, "смена пароля аккаунта доступна только супер-админу", http.StatusForbidden)
+	orgID, ok := requireOrgID(w, r)
+	if !ok {
 		return
 	}
 	id, ok := staffID(w, r)
 	if !ok {
 		return
 	}
-	if h.staffTarget(w, r, id) == nil {
-		return
-	}
+	actor, _ := currentUser(r)
 	hash, ok := readWebPassword(w, r)
 	if !ok {
 		return
 	}
-	updated, err := h.repo.UpdateUserPassword(r.Context(), id, hash)
+	updated, err := h.repo.UpdateUserPassword(r.Context(), orgID, id, hash, actor.UserID)
 	if err != nil {
-		serverError(w, r, "не удалось изменить пароль", err)
+		staffError(w, r, "не удалось изменить пароль", err)
 		return
 	}
 	if !updated {
 		http.Error(w, "сотрудник не найден или входит через Telegram (у него нет пароля)", http.StatusNotFound)
 		return
 	}
-	if claims, ok := r.Context().Value(UserContextKey).(*Claims); ok {
-		log.Printf("STAFF: пользователь %d сменил пароль сотрудника %d", claims.UserID, id)
-	}
+	log.Printf("STAFF: пользователь %d сменил пароль сотрудника %d в организации %d", actor.UserID, id, orgID)
 	w.WriteHeader(http.StatusNoContent)
 }
 

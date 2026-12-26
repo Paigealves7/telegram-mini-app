@@ -46,8 +46,10 @@ func TestCatalogPieceSawingFIFO(t *testing.T) {
 	b.Count = 9
 	receipt := domain.BoardReceipt{UserID: 1, Boards: []domain.Board{b}}
 	check(r.CreateBoardReceipt(ctx, 1, &receipt))
-	if _, err := r.CreateOrder(ctx, 1, catalogOrder(), []domain.OrderItem{catalogItem(b, 111, 1000)}); !errors.Is(err, ErrInsufficientStock) {
-		t.Fatalf("в доступный остаток попала доска другой организации: %v", err)
+	plan, err := r.CreateOrder(ctx, 1, catalogOrder(), []domain.OrderItem{catalogItem(b, 111, 1000)})
+	check(err)
+	if plan.MissingCount != 1 || plan.Items[0].PackedCount != 110 || plan.Readiness >= 100 {
+		t.Fatalf("в доступный остаток попала доска другой организации: %+v", plan)
 	}
 	// 104 × 8,5 л = 884 л. В первых 101 партиях по 9 л физического остатка.
 	item := catalogItem(b, 104, 1000.09)
@@ -167,8 +169,13 @@ func TestCatalogConcurrentShortage(t *testing.T) {
 	b := domain.Board{BoardType: "edged", Species: "Кедр", HeightMM: 30, WidthMM: 150, LengthMM: 6000, Count: 2}
 	check(r.CreateBoardReceipt(ctx, 1, &domain.BoardReceipt{UserID: 1, Boards: []domain.Board{b, b}}))
 	items := []domain.OrderItem{catalogItem(b, 3, 1000), catalogItem(b, 2, 500)}
-	if _, err := r.CreateOrder(ctx, 1, catalogOrder(), items); !errors.Is(err, ErrInsufficientStock) && !errors.Is(err, ErrStockChanged) {
-		t.Fatalf("нехватка по сумме строк: %v", err)
+	plan, err := r.CreateOrder(ctx, 1, catalogOrder(), items)
+	check(err)
+	if plan.Readiness != 80 || plan.MissingCount != 1 || plan.MissingPositions != 1 {
+		t.Fatalf("нехватка по сумме строк: %+v", plan)
+	}
+	if _, err := r.CompleteOrder(ctx, 1, plan.ID, 1); !errors.Is(err, ErrStockChanged) {
+		t.Fatalf("отгрузка при нехватке по сумме строк: %v", err)
 	}
 	results := make(chan error, 2)
 	start := make(chan struct{})
@@ -199,12 +206,13 @@ func TestCatalogConcurrentShortage(t *testing.T) {
 
 func TestCatalogMigrationLegacyOrder(t *testing.T) {
 	ctx, r, check, exec := stockTestDB(t)
-	migrate := func(direction string) {
-		sql, err := os.ReadFile("../../migrations/000021_board_catalog." + direction + ".sql")
+	migrate := func(name string) {
+		sql, err := os.ReadFile("../../migrations/" + name + ".sql")
 		check(err)
 		exec(string(sql))
 	}
-	migrate("down")
+	migrate("000023_order_packing.down")
+	migrate("000021_board_catalog.down")
 	// Две партии по 9 л, одна цена. Итог по старым строкам 222,22, а не 222,21.
 	exec(`INSERT INTO contractors(organization_id,name) VALUES (1,'Клиент');
 		INSERT INTO boards(organization_id,position_number,species,grade,height_mm,width_mm,length_mm,count,volume_m3)
@@ -212,11 +220,13 @@ func TestCatalogMigrationLegacyOrder(t *testing.T) {
 		INSERT INTO orders(organization_id,order_number,master_id,contractor_id,status) VALUES (1,1,1,1,'new');
 		INSERT INTO order_boards(organization_id,order_id,board_id,position_number,species,grade,height_mm,width_mm,length_mm,count,volume_m3,price)
 		SELECT 1,1,id,position_number,species,grade,height_mm,width_mm,length_mm,1,.009,12345 FROM boards WHERE position_number IN (2,3)`)
-	migrate("up")
-	migrate("up")
+	for range 2 {
+		migrate("000021_board_catalog.up")
+		migrate("000023_order_packing.up")
+	}
 	orders, err := r.GetOrders(ctx, 1, 5, 0)
 	check(err)
-	if len(orders) != 1 || len(orders[0].Items) != 1 || orders[0].TotalPrice != 222.22 {
+	if len(orders) != 1 || len(orders[0].Items) != 2 || orders[0].TotalPrice != 222.22 || orders[0].Readiness != 100 {
 		t.Fatalf("история старого заказа: %+v", orders)
 	}
 	_, err = r.CompleteOrder(ctx, 1, orders[0].ID, 1)

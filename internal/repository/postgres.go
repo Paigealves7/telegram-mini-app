@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"telegram-mini-app/internal/domain"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -122,9 +123,9 @@ func (r *Repository) CreateUser(ctx context.Context, username, passwordHash stri
 }
 
 func (r *Repository) GetUserByUsername(ctx context.Context, username string) (*domain.User, error) {
-	query := `SELECT id, username, password_hash, role, created_at FROM users WHERE username = $1`
+	query := `SELECT id, COALESCE(login_alias, username), password_hash, role, created_at, password_version FROM users WHERE COALESCE(login_alias, username) = $1`
 	var user domain.User
-	err := r.db.QueryRow(ctx, query, username).Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt)
+	err := r.db.QueryRow(ctx, query, username).Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt, &user.PasswordVersion)
 	return &user, err
 }
 
@@ -413,12 +414,18 @@ func (r *Repository) GetSales(ctx context.Context, orgID int64, limit, offset in
 		       s.total_price, COALESCE(s.created_by, 0), s.created_at, s.order_id,
 		       (s.order_id IS NOT NULL OR s.legacy_order_sale), COALESCE(o.order_number, 0),
 		       (SELECT jsonb_agg(jsonb_build_object('kind', f.kind, 'volume_m3', f.volume_m3, 'price', f.price) ORDER BY f.id)
-		        FROM order_firewood f WHERE f.organization_id = s.organization_id AND f.order_id = s.order_id)
+		        FROM order_firewood f WHERE f.organization_id = s.organization_id AND f.order_id = s.order_id),
+		       (SELECT jsonb_agg(a ORDER BY a.id) FROM sale_logs a WHERE a.organization_id=s.organization_id AND a.sale_id=s.id),
+		       (SELECT jsonb_agg(a ORDER BY a.id) FROM sale_poles a WHERE a.organization_id=s.organization_id AND a.sale_id=s.id)
 		FROM sales s
 		LEFT JOIN orders o ON o.organization_id = s.organization_id AND o.id = s.order_id
 		WHERE s.organization_id = $1
 			AND ($4 = '' OR ('Продажа №' || s.sale_number::text) ILIKE $4 OR s.truck_number ILIKE $4
 				OR ('Заказ №' || o.order_number::text) ILIKE $4
+				OR EXISTS (SELECT 1 FROM sale_logs a WHERE a.organization_id=s.organization_id AND a.sale_id=s.id
+					AND concat_ws(' ','Брёвна бревно',a.species,a.length_mm,a.diameter_mm) ILIKE $4)
+				OR EXISTS (SELECT 1 FROM sale_poles a WHERE a.organization_id=s.organization_id AND a.sale_id=s.id
+					AND concat_ws(' ','Столбы',a.species,a.length_mm,a.diameter_mm) ILIKE $4)
 				OR EXISTS (
 					SELECT 1 FROM contractors c
 					WHERE c.organization_id = s.organization_id AND c.id = s.contractor_id AND c.name ILIKE $4
@@ -440,7 +447,7 @@ func (r *Repository) GetSales(ctx context.Context, orgID int64, limit, offset in
 	sales := make([]domain.Sale, 0)
 	for rows.Next() {
 		var sale domain.Sale
-		if err := rows.Scan(&sale.ID, &sale.SaleNumber, &sale.ContractorID, &sale.TruckNumber, &sale.DeliveryPrice, &sale.ExtraPrice, &sale.TotalVolume, &sale.TotalPrice, &sale.CreatedBy, &sale.CreatedAt, &sale.OrderID, &sale.IsOrderSale, &sale.OrderNumber, &sale.FirewoodItems); err != nil {
+		if err := rows.Scan(&sale.ID, &sale.SaleNumber, &sale.ContractorID, &sale.TruckNumber, &sale.DeliveryPrice, &sale.ExtraPrice, &sale.TotalVolume, &sale.TotalPrice, &sale.CreatedBy, &sale.CreatedAt, &sale.OrderID, &sale.IsOrderSale, &sale.OrderNumber, &sale.FirewoodItems, &sale.LogItems, &sale.PoleItems); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -531,7 +538,15 @@ func (r *Repository) createSaleTx(ctx context.Context, tx pgx.Tx, orgID int64, s
 	var parts []salePart
 	for i := range items {
 		item := &items[i]
-		line, err := stock.allocate(item, sale.OrderID != nil)
+		var line []salePart
+		if sale.OrderID == nil {
+			line, err = stock.allocate(item, false)
+		} else {
+			line, err = stock.checkPacking(item, false)
+			if item.ReadyCount < item.Count {
+				return packingShortage(*item)
+			}
+		}
 		if err != nil {
 			return err
 		}
@@ -540,13 +555,28 @@ func (r *Repository) createSaleTx(ctx context.Context, tx pgx.Tx, orgID int64, s
 			return err
 		}
 	}
+	if err := priceLogs(ctx, tx, orgID, sale.LogItems, sale.OrderID != nil, &totals); err != nil {
+		return err
+	}
+	poleParts, err := allocatePoles(ctx, tx, orgID, sale, &totals)
+	if err != nil {
+		return err
+	}
 	sale.TotalVolume, sale.TotalPrice = domain.M3(totals.litres), domain.Rubles(totals.cents)
+	if sale.OrderID == nil && sale.ExpectedTotal != nil {
+		if diff := totals.cents - domain.Cents(*sale.ExpectedTotal); diff < -1 || diff > 1 {
+			return fmt.Errorf("%w. Сумма продажи изменилась, обновите данные и подтвердите продажу заново", ErrStockChanged)
+		}
+	}
 	const saleQuery = `
 		INSERT INTO sales (organization_id, contractor_id, truck_number, delivery_price, extra_price, total_volume, total_price, created_by, order_id, sale_number)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT COALESCE(MAX(sale_number), 0) + 1 FROM sales WHERE organization_id = $1))
 		RETURNING id, sale_number, created_at`
 	err = tx.QueryRow(ctx, saleQuery, orgID, sale.ContractorID, sale.TruckNumber, sale.DeliveryPrice, sale.ExtraPrice, sale.TotalVolume, sale.TotalPrice, sale.CreatedBy, sale.OrderID).Scan(&sale.ID, &sale.SaleNumber, &sale.CreatedAt)
 	if err != nil {
+		return err
+	}
+	if err := recordTimberSale(ctx, tx, orgID, sale, poleParts); err != nil {
 		return err
 	}
 	if len(parts) != 0 {
@@ -563,14 +593,18 @@ func (r *Repository) createSaleTx(ctx context.Context, tx pgx.Tx, orgID int64, s
 // CompleteOrder в ОДНОЙ транзакции: блокирует заказ, проводит продажу по его позициям
 // и ставит статус completed. Двойной клик или параллельный запрос второй раз не спишут склад,
 // а при любой ошибке не остаётся ни продажи, ни смены статуса.
-func (r *Repository) CompleteOrder(ctx context.Context, orgID int64, orderID, userID int64) (*domain.Order, error) {
+func (r *Repository) CompleteOrder(ctx context.Context, orgID int64, orderID, userID int64, expected ...time.Time) (*domain.Order, error) {
 	tx, err := r.beginNumberedWrite(ctx, orgID)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
 
-	order, err := r.completeOrderTx(ctx, tx, orgID, orderID, userID)
+	var version time.Time
+	if len(expected) > 0 {
+		version = expected[0]
+	}
+	order, err := r.completeOrderTx(ctx, tx, orgID, orderID, userID, version)
 	if err != nil {
 		return nil, err
 	}
@@ -580,7 +614,7 @@ func (r *Repository) CompleteOrder(ctx context.Context, orgID int64, orderID, us
 	return order, nil
 }
 
-func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orderID, userID int64) (*domain.Order, error) {
+func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orderID, userID int64, expected time.Time) (*domain.Order, error) {
 	var o domain.Order
 	err := scanOrder(tx.QueryRow(ctx, orderSelect+` WHERE o.organization_id = $1 AND o.id = $2 FOR UPDATE`, orgID, orderID), &o)
 	if err != nil {
@@ -591,6 +625,10 @@ func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orde
 	}
 	if o.Status == domain.OrderStatusCompleted || o.Status == domain.OrderStatusCanceled {
 		return nil, ErrOrderClosed
+	}
+
+	if !expected.IsZero() && !expected.Equal(o.UpdatedAt) {
+		return nil, ErrOrderChanged
 	}
 
 	// Для списания нужны исходные строки, а не сгруппированное представление накладной.
@@ -607,17 +645,22 @@ func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orde
 	}
 	if err = checkFirewoodOrderStock(ctx, tx, orgID, fwItems); err != nil {
 		if errors.Is(err, ErrInsufficientStock) {
-			return nil, fmt.Errorf("%w: недостаточно дров", ErrStockChanged)
+			return nil, fmt.Errorf("%w: %w", ErrStockChanged, err)
 		}
 		return nil, err
 	}
-	if len(o.Items) == 0 && len(fwItems) == 0 {
+	if err := loadTimber(ctx, tx, orgID, []int64{o.ID}, map[int64]*domain.Order{o.ID: &o}); err != nil {
+		return nil, err
+	}
+	if len(o.Items) == 0 && len(fwItems) == 0 && len(o.LogItems) == 0 && len(o.PoleItems) == 0 {
 		return nil, ErrOrderEmpty
 	}
 
 	sale := &domain.Sale{
 		OrderID:       &orderID,
 		FirewoodItems: fwItems,
+		LogItems:      append([]domain.LogTradeItem(nil), o.LogItems...),
+		PoleItems:     append([]domain.PoleTradeItem(nil), o.PoleItems...),
 		ContractorID:  o.ContractorID,
 		TruckNumber:   "Доставка по заявке",
 		DeliveryPrice: o.DeliveryPrice,
@@ -636,6 +679,7 @@ func (r *Repository) completeOrderTx(ctx context.Context, tx pgx.Tx, orgID, orde
 		return nil, err
 	}
 	o.Status = domain.OrderStatusCompleted
+	o.Readiness = 100
 	return &o, nil
 }
 
@@ -690,29 +734,25 @@ func createOrderTx(ctx context.Context, tx pgx.Tx, orgID int64, order *domain.Or
 		return err
 	}
 
-	const itemQuery = `INSERT INTO order_boards (organization_id, order_id, board_id, count, volume_m3, price,
-			position_number, species, grade, height_mm, width_mm, length_mm, board_type)
-		VALUES ($1, $2, NULLIF($3::bigint, 0), $4, $5, $6, NULLIF($7::bigint, 0), $8, $9, $10, $11, $12, $13) RETURNING id`
 	stock, err := lockBoards(ctx, tx, orgID, items)
 	if err != nil {
 		return err
 	}
 	for i := range items {
 		item := &items[i]
-		if _, err := stock.allocate(item, false); err != nil {
+		if err := stock.plan(item); err != nil {
 			return err
 		}
-		if err := domain.ValidatePDFText(item.Species, item.Grade); err != nil {
-			return err
-		}
-		if err := totals.add(item.Price, item.VolumeM3); err != nil {
+		if err := totals.addPlanned(*item); err != nil {
 			return err
 		}
 		item.OrderID = order.ID
-		if err := tx.QueryRow(ctx, itemQuery, orgID, order.ID, item.BoardID, item.Count, item.VolumeM3, item.Price,
-			item.PositionNumber, item.Species, item.Grade, item.HeightMM, item.WidthMM, item.LengthMM, item.BoardType).Scan(&item.ID); err != nil {
+		if err := insertOrderItem(ctx, tx, orgID, item); err != nil {
 			return err
 		}
+	}
+	if err := planTimber(ctx, tx, orgID, order, &totals); err != nil {
+		return err
 	}
 	if err := checkFirewoodOrderStock(ctx, tx, orgID, order.FirewoodItems); err != nil {
 		return err
@@ -723,6 +763,8 @@ func createOrderTx(ctx context.Context, tx pgx.Tx, orgID int64, order *domain.Or
 		}
 	}
 	order.TotalPrice, order.PaidAmount = domain.Rubles(totals.cents), 0
+	order.Items = items
+	updateReadiness(order, nil)
 	return nil
 }
 
@@ -736,8 +778,18 @@ func scanOrder(row pgx.Row, o *domain.Order) error {
 }
 
 func (r *Repository) GetOrders(ctx context.Context, orgID int64, limit, offset int) ([]domain.Order, error) {
-	query := orderSelect + ` WHERE o.organization_id = $1 ORDER BY o.id DESC LIMIT $2 OFFSET $3`
-	rows, err := r.db.Query(ctx, query, orgID, limit, offset)
+	return r.readOrders(ctx, orgID, ` ORDER BY o.id DESC LIMIT $2 OFFSET $3`, limit, offset)
+}
+
+func (r *Repository) readOrders(ctx context.Context, orgID int64, filter string, args ...any) ([]domain.Order, error) {
+	// Сумма, комплектация, оплаты и доступность должны описывать один снимок.
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	query := orderSelect + ` WHERE o.organization_id = $1` + filter
+	rows, err := tx.Query(ctx, query, append([]any{orgID}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -755,18 +807,10 @@ func (r *Repository) GetOrders(ctx context.Context, orgID int64, limit, offset i
 		return nil, err
 	}
 	rows.Close()
-	for i := range orders {
-		items, err := r.GetOrderItems(ctx, orgID, orders[i].ID)
-		if err != nil {
-			return nil, err
-		}
-		orders[i].Items = items
-		orders[i].FirewoodItems, err = firewoodOrderItems(ctx, r.db, orgID, orders[i].ID)
-		if err != nil {
-			return nil, err
-		}
+	if err := loadPacking(ctx, tx, orgID, orders); err != nil {
+		return nil, err
 	}
-	return orders, nil
+	return orders, tx.Commit(ctx)
 }
 
 // Читаем журнал и расход в одном снимке БД, включая проданные и изменённые доски.
@@ -920,11 +964,11 @@ func (r *Repository) GetStatisticsSummary(ctx context.Context, orgID int64, star
 		UNION ALL
 		SELECT TRUE, start_date - (end_date - start_date + 1), start_date - 1 FROM bounds WHERE $4::boolean
 	), totals AS (
-		SELECT p.is_previous, arrivals.volume AS logs_arrived, production.sawed, production.sawed_count, production.incomplete, production.produced,
+		SELECT p.is_previous, arrivals.volume AS logs_arrived, arrivals.n AS logs_arrived_count, production.sawed, production.sawed_count, production.incomplete, production.produced,
 			sales.volume AS sales_volume, sales.amount AS sales_amount
 		FROM periods p
 		CROSS JOIN LATERAL (
-			SELECT COALESCE(SUM(li.volume_m3), 0) AS volume
+			SELECT COALESCE(SUM(li.volume_m3), 0) AS volume, COALESCE(SUM(li.count), 0) AS n
 			FROM log_arrivals la JOIN log_items li ON li.organization_id = la.organization_id AND li.arrival_id = la.id
 			WHERE la.organization_id = $1 AND la.arrival_date >= p.start_date AND la.arrival_date <= p.end_date
 		) arrivals
@@ -957,18 +1001,42 @@ func (r *Repository) GetStatisticsSummary(ctx context.Context, orgID int64, star
 			COALESCE(SUM(volume_m3) FILTER (WHERE kind = 'round'), 0) AS round,
 			COALESCE(SUM(raw_m3), 0) AS raw
 		FROM firewood_processing WHERE organization_id = $1 AND date >= $2 AND date <= $3
+	), period_sales AS (
+		SELECT s.id FROM sales s WHERE s.organization_id=$1
+		AND s.created_at >= ($2::date::timestamp AT TIME ZONE $5::text AT TIME ZONE 'UTC')
+		AND s.created_at < (($3::date + 1)::timestamp AT TIME ZONE $5::text AT TIME ZONE 'UTC')
+	), period_poles AS (
+		SELECT id,log_id,log_count,log_volume_m3,waste_mm FROM pole_operations
+		WHERE organization_id=$1 AND created_at >= ($2::date::timestamp AT TIME ZONE $5::text)
+		AND created_at < (($3::date+1)::timestamp AT TIME ZONE $5::text)
 	)
-	SELECT t.logs_arrived, t.sawed, t.sawed_count, t.incomplete, t.produced, t.sales_volume, t.sales_amount,
+	SELECT t.logs_arrived, t.logs_arrived_count, t.sawed, t.sawed_count, t.incomplete, t.produced, t.sales_volume, t.sales_amount,
 		a.volume, f.split, f.round, f.raw,
+		cut.n, cut.volume, cut.waste, sold_logs.n, sold_logs.volume, sold_logs.amount,
+		logs.n, logs.volume, sold_poles.n, sold_poles.amount, produced.cut, produced.received,
+		(SELECT coalesce(sum(count),0) FROM poles WHERE organization_id=$1),
 		COALESCE(prev.logs_arrived, 0), COALESCE(prev.sawed, 0), COALESCE(prev.sales_volume, 0), COALESCE(prev.sales_amount, 0)
 	FROM totals t LEFT JOIN totals prev ON prev.is_previous
 	CROSS JOIN firewood_arrived a CROSS JOIN firewood_produced f
+	CROSS JOIN (SELECT coalesce(sum(log_count),0) n, coalesce(sum(log_volume_m3),0) volume,
+		coalesce(sum(waste_mm),0) waste FROM period_poles) cut
+	CROSS JOIN (SELECT coalesce(sum(p.initial_count) FILTER (WHERE o.log_id IS NOT NULL),0) cut,
+		coalesce(sum(p.initial_count) FILTER (WHERE o.log_id IS NULL),0) received
+		FROM poles p JOIN period_poles o ON o.id=p.operation_id WHERE p.organization_id=$1) produced
+	CROSS JOIN (SELECT coalesce(sum(remaining_count),0) n, coalesce(sum(remaining_volume_m3),0) volume
+		FROM log_items WHERE organization_id=$1) logs
+	CROSS JOIN (SELECT coalesce(sum(count),0) n, coalesce(sum(volume_m3),0) volume, coalesce(sum(amount),0) amount
+		FROM sale_logs WHERE organization_id=$1 AND sale_id IN (SELECT id FROM period_sales)) sold_logs
+	CROSS JOIN (SELECT coalesce(sum(count),0) n, coalesce(sum(amount),0) amount
+		FROM sale_poles WHERE organization_id=$1 AND sale_id IN (SELECT id FROM period_sales)) sold_poles
 	WHERE NOT t.is_previous`
 	err := r.db.QueryRow(ctx, query, orgID, startDate, endDate, withPrevious, domain.BusinessTimeZone()).Scan(
-		&stats.TotalLogsArrivedVolume, &stats.TotalLogsSawedVolume, &stats.TotalLogsSawedCount, &stats.LogsCountIncomplete,
+		&stats.TotalLogsArrivedVolume, &stats.TotalLogsArrivedCount, &stats.TotalLogsSawedVolume, &stats.TotalLogsSawedCount, &stats.LogsCountIncomplete,
 		&stats.TotalBoardsProducedVolume,
 		&stats.TotalSalesVolume, &stats.TotalSalesAmount,
 		&stats.FirewoodArrivedVolume, &stats.FirewoodSplitProducedVolume, &stats.FirewoodRoundProducedVolume, &stats.FirewoodRawConsumedVolume,
+		&stats.LogsCutCount, &stats.LogsCutVolume, &stats.PoleWasteMM, &stats.LogsSoldCount, &stats.LogsSoldVolume, &stats.LogsSoldAmount,
+		&stats.LogsStockCount, &stats.LogsStockVolume, &stats.PolesSoldCount, &stats.PolesSoldAmount, &stats.PolesCutCount, &stats.PolesReceivedCount, &stats.PolesStockCount,
 		&previous.TotalLogsArrivedVolume, &previous.TotalLogsSawedVolume, &previous.TotalSalesVolume, &previous.TotalSalesAmount)
 	if err != nil {
 		return nil, err
@@ -987,9 +1055,14 @@ func (r *Repository) GetStatisticsSummary(ctx context.Context, orgID int64, star
 }
 
 func (r *Repository) GetOrderByID(ctx context.Context, orgID int64, id int64) (*domain.Order, error) {
-	var o domain.Order
-	err := scanOrder(r.db.QueryRow(ctx, orderSelect+` WHERE o.organization_id = $1 AND o.id = $2`, orgID, id), &o)
-	return &o, err
+	orders, err := r.readOrders(ctx, orgID, ` AND o.id = $2`, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(orders) == 0 {
+		return nil, pgx.ErrNoRows
+	}
+	return &orders[0], nil
 }
 
 func (r *Repository) GetOrderItems(ctx context.Context, orgID int64, orderID int64) ([]domain.OrderItem, error) {
@@ -1001,20 +1074,24 @@ type orderQuerier interface {
 }
 
 func orderItems(ctx context.Context, db orderQuerier, orgID, orderID int64, grouped bool) ([]domain.OrderItem, error) {
+	return readOrderItems(ctx, db, orgID, []int64{orderID}, grouped)
+}
+
+func readOrderItems(ctx context.Context, db orderQuerier, orgID int64, ids []int64, grouped bool) ([]domain.OrderItem, error) {
 	query := `SELECT id, order_id, COALESCE(board_id, 0), COALESCE(position_number, 0), count, volume_m3, price,
-		species, grade, height_mm, width_mm, length_mm, board_type, ROUND(price * volume_m3, 2)
-		FROM order_boards WHERE organization_id = $1 AND order_id = $2 ORDER BY id`
+		species, grade, height_mm, width_mm, length_mm, board_type, ROUND(price * volume_m3, 2), packed_count, picks
+		FROM order_boards WHERE organization_id = $1 AND order_id = ANY($2) ORDER BY id`
 	if grouped {
 		query = `SELECT MIN(id), order_id,
 			CASE WHEN MIN(COALESCE(board_id, 0)) = MAX(board_id) THEN MIN(board_id) ELSE 0 END,
 			CASE WHEN MIN(COALESCE(board_id, 0)) = MAX(board_id) THEN MIN(position_number) ELSE 0 END,
 			SUM(count), SUM(volume_m3), price, species, grade, height_mm, width_mm, length_mm, board_type,
-			SUM(ROUND(price * volume_m3, 2))
-			FROM order_boards WHERE organization_id = $1 AND order_id = $2
+			SUM(ROUND(price * volume_m3, 2)), SUM(packed_count), '[]'::jsonb
+			FROM order_boards WHERE organization_id = $1 AND order_id = ANY($2)
 			GROUP BY order_id, board_type, species, grade, height_mm, width_mm, length_mm, price
 			ORDER BY MIN(id)`
 	}
-	rows, err := db.Query(ctx, query, orgID, orderID)
+	rows, err := db.Query(ctx, query, orgID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -1023,7 +1100,7 @@ func orderItems(ctx context.Context, db orderQuerier, orgID, orderID int64, grou
 	items := make([]domain.OrderItem, 0)
 	for rows.Next() {
 		var i domain.OrderItem
-		if err := rows.Scan(&i.ID, &i.OrderID, &i.BoardID, &i.PositionNumber, &i.Count, &i.VolumeM3, &i.Price, &i.Species, &i.Grade, &i.HeightMM, &i.WidthMM, &i.LengthMM, &i.BoardType, &i.LineTotal); err != nil {
+		if err := rows.Scan(&i.ID, &i.OrderID, &i.BoardID, &i.PositionNumber, &i.Count, &i.VolumeM3, &i.Price, &i.Species, &i.Grade, &i.HeightMM, &i.WidthMM, &i.LengthMM, &i.BoardType, &i.LineTotal, &i.PackedCount, &i.Picks); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1071,9 +1148,9 @@ func (r *Repository) UpdateOrderStatus(ctx context.Context, orgID int64, id int6
 }
 
 func (r *Repository) GetUserByID(ctx context.Context, id int64) (*domain.User, error) {
-	query := `SELECT id, username, password_hash, role, created_at, COALESCE(display_name, ''), COALESCE(tg_username, '') FROM users WHERE id = $1`
+	query := `SELECT id, COALESCE(login_alias, username), password_hash, role, created_at, COALESCE(display_name, ''), COALESCE(tg_username, ''), password_version FROM users WHERE id = $1`
 	var user domain.User
-	err := r.db.QueryRow(ctx, query, id).Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt, &user.DisplayName, &user.TGUsername)
+	err := r.db.QueryRow(ctx, query, id).Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt, &user.DisplayName, &user.TGUsername, &user.PasswordVersion)
 	return &user, err
 }
 
@@ -1083,7 +1160,7 @@ type OrganizationMember struct {
 }
 
 func (r *Repository) ListOrganizationMembers(ctx context.Context, orgID int64, includeInactive bool) ([]OrganizationMember, error) {
-	rows, err := r.db.Query(ctx, `SELECT u.id, u.username, u.password_hash, om.role, u.created_at,
+	rows, err := r.db.Query(ctx, `SELECT u.id, COALESCE(u.login_alias, u.username), u.password_hash, om.role, u.created_at,
 		COALESCE(u.display_name, ''), COALESCE(u.tg_username, ''), om.is_active
 		FROM users u JOIN organization_members om ON om.user_id = u.id
 		WHERE om.organization_id = $1 AND ($2 OR om.is_active) ORDER BY u.id`, orgID, includeInactive)
@@ -1118,24 +1195,75 @@ func (r *Repository) UpdateUserRole(ctx context.Context, orgID, id int64, role d
 	return tag.RowsAffected() > 0, tx.Commit(ctx)
 }
 
-func (r *Repository) DeleteUser(ctx context.Context, orgID, id int64) error {
-	return r.deleteOrganizationMember(ctx, orgID, id, false)
+func (r *Repository) DeleteStaffMember(ctx context.Context, orgID, id, actorID int64) error {
+	return r.deleteOrganizationMember(ctx, orgID, id, actorID, false)
 }
 
 func (r *Repository) DeleteOrganizationMember(ctx context.Context, orgID, id int64) error {
-	return r.deleteOrganizationMember(ctx, orgID, id, true)
+	return r.deleteOrganizationMember(ctx, orgID, id, 0, true)
 }
 
-func (r *Repository) deleteOrganizationMember(ctx context.Context, orgID, id int64, platformAdmin bool) error {
+// Права могли измениться после проверки запроса в middleware.
+func lockStaffActor(ctx context.Context, tx pgx.Tx, orgID, actorID int64) (bool, error) {
+	actor := domain.User{ID: actorID}
+	err := tx.QueryRow(ctx, `SELECT COALESCE(login_alias, username) FROM users WHERE id = $1`, actorID).Scan(&actor.Username)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrWebUserProtected
+	}
+	if err != nil {
+		return false, err
+	}
+	if actor.IsSuperAdmin() {
+		return true, nil
+	}
+	var role domain.Role
+	err = tx.QueryRow(ctx, `SELECT role FROM organization_members
+		WHERE organization_id = $1 AND user_id = $2 AND is_active FOR SHARE`, orgID, actorID).Scan(&role)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && role != domain.RoleManager) {
+		return false, ErrWebUserProtected
+	}
+	return false, err
+}
+
+// Блокируем пользователя и его роль до завершения операции.
+func lockStaffTarget(ctx context.Context, tx pgx.Tx, orgID, id int64, includeInactive, actorIsSuperAdmin bool) (*domain.User, error) {
+	u := domain.User{ID: id}
+	err := tx.QueryRow(ctx, `SELECT COALESCE(u.login_alias, u.username), u.password_hash, m.role
+		FROM users u JOIN organization_members m ON m.user_id = u.id
+		WHERE u.id = $1 AND m.organization_id = $2 AND ($3 OR m.is_active)
+		FOR UPDATE OF u FOR SHARE OF m`, id, orgID, includeInactive).Scan(&u.Username, &u.PasswordHash, &u.Role)
+	if err != nil {
+		return nil, err
+	}
+	if !actorIsSuperAdmin && (u.IsSuperAdmin() || (u.Role != domain.RoleMaster && u.Role != domain.RoleWorker)) {
+		return nil, ErrWebUserProtected
+	}
+	return &u, nil
+}
+
+func (r *Repository) deleteOrganizationMember(ctx context.Context, orgID, id, actorID int64, platformAdmin bool) error {
 	tx, err := r.beginOrganizationWrite(ctx, orgID, !platformAdmin)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 
-	var username string
-	if err := tx.QueryRow(ctx, `SELECT username FROM users WHERE id = $1 FOR UPDATE`, id).Scan(&username); err != nil {
+	actorIsSuperAdmin := platformAdmin
+	if !platformAdmin {
+		if id == actorID {
+			return ErrWebUserProtected
+		}
+		actorIsSuperAdmin, err = lockStaffActor(ctx, tx, orgID, actorID)
+		if err != nil {
+			return err
+		}
+	}
+	target, err := lockStaffTarget(ctx, tx, orgID, id, platformAdmin, actorIsSuperAdmin)
+	if err != nil {
 		return err
+	}
+	if platformAdmin && target.IsSuperAdmin() {
+		return ErrWebUserProtected
 	}
 	tag, err := tx.Exec(ctx, `DELETE FROM organization_members WHERE organization_id = $1 AND user_id = $2
 		AND ($3 OR is_active)`, orgID, id, platformAdmin)
@@ -1145,24 +1273,47 @@ func (r *Repository) deleteOrganizationMember(ctx context.Context, orgID, id int
 	if tag.RowsAffected() == 0 {
 		return pgx.ErrNoRows
 	}
-	if platformAdmin && (domain.User{ID: id, Username: username}).IsSuperAdmin() {
-		return ErrWebUserProtected
-	}
 	_, err = tx.Exec(ctx, `INSERT INTO deleted_telegram_users (organization_id, username)
-		SELECT $1, $2::text WHERE $2::text ~ '^tg_[0-9]+$' ON CONFLICT DO NOTHING`, orgID, username)
+		SELECT $1, $2::text WHERE $2::text ~ '^tg_[0-9]+$' ON CONFLICT DO NOTHING`, orgID, target.Username)
 	if err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
 }
 
-// UpdateUserPassword задаёт новый пароль. Telegram-аккаунты (хеш начинается с tg_) не трогает.
-func (r *Repository) UpdateUserPassword(ctx context.Context, id int64, passwordHash string) (bool, error) {
-	tag, err := r.db.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash NOT LIKE 'tg\_%'`, id, passwordHash)
+var ErrSharedWebUser = errors.New("сотрудник состоит в нескольких организациях. Пароль общего аккаунта может изменить сам сотрудник или администратор платформы")
+
+func (r *Repository) UpdateUserPassword(ctx context.Context, orgID, id int64, passwordHash string, actorID int64) (bool, error) {
+	tx, err := r.beginOrganizationWrite(ctx, orgID, true)
 	if err != nil {
 		return false, err
 	}
-	return tag.RowsAffected() > 0, nil
+	defer tx.Rollback(ctx)
+	actorIsSuperAdmin, err := lockStaffActor(ctx, tx, orgID, actorID)
+	if err != nil {
+		return false, err
+	}
+	target, err := lockStaffTarget(ctx, tx, orgID, id, false, actorIsSuperAdmin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if strings.HasPrefix(target.PasswordHash, "tg_") || strings.HasPrefix(strings.ToLower(target.Username), "tg_") {
+		return false, nil
+	}
+	// Отдельный запрос после блокировки users видит членства, добавленные во время ожидания.
+	tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $3, password_version = password_version + 1 WHERE id = $1 AND ($4 OR NOT EXISTS (
+		SELECT 1 FROM organization_members WHERE user_id = $1 AND organization_id <> $2
+	))`, id, orgID, passwordHash, actorIsSuperAdmin)
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() == 0 {
+		return false, ErrSharedWebUser
+	}
+	return true, tx.Commit(ctx)
 }
 
 // UpdateTelegramProfile сохраняет имя и @username из Telegram (обновляется при каждом входе, чтобы переименования не терялись).

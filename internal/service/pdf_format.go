@@ -87,6 +87,17 @@ func itemTitle(l domain.OrderLine) string {
 		return "Дрова чурбаки (пиленые, берёза)"
 	}
 	species := strings.TrimSpace(l.Species)
+	if l.Kind == "log" || l.Kind == "pole" {
+		length := strings.Replace(strconv.FormatFloat(float64(l.LengthMM)/1000, 'f', -1, 64), ".", ",", 1) + " м"
+		if l.Kind == "log" {
+			return fmt.Sprintf("Бревно %s Ø%d мм · %s", species, l.DiameterMM, length)
+		}
+		title := fmt.Sprintf("Столб %s %s", species, length)
+		if l.DiameterMM > 0 {
+			title += fmt.Sprintf(" · Ø%d мм", l.DiameterMM)
+		}
+		return title
+	}
 	if l.HeightMM == 0 && l.WidthMM == 0 && l.LengthMM == 0 && species == "" {
 		number := l.PositionNumber
 		if number == 0 { // Старые строки без отдельного номера позиции.

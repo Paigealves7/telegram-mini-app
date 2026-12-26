@@ -160,6 +160,7 @@ button.li:active{background-color:rgba(255,255,255,.06)}
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;transition:opacity .3s}.sheet.on .scrim{opacity:1}
 .panel{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;padding:8px 24px calc(var(--bot) + 32px);border:1px solid var(--line);border-bottom:0;border-radius:32px 32px 0 0;background:rgba(30,34,30,.8);-webkit-backdrop-filter:blur(30px) saturate(1.3);backdrop-filter:blur(30px) saturate(1.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 -16px 48px rgba(0,0,0,.5);transform:translateY(105%);transition:transform .4s var(--ease)}
 .sheet.on .panel{transform:none}.grab{width:40px;height:4px;margin:8px auto 24px;border-radius:2px;background:var(--t3);opacity:.5}
+[data-view="staff"] #sb :is(h3,p){overflow-wrap:anywhere}
 .panel h3{margin-bottom:8px;font-size:22px;line-height:30px;font-weight:500}
 .dl{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}.dl:last-of-type{border-bottom:0}.dl b{font-weight:500}
 .srow{display:flex;align-items:center;gap:16px;width:100%;margin-bottom:8px;padding:16px;border:1px solid var(--line);border-radius:22px;background:var(--s1);text-align:left;transition:background .2s,transform .15s}
@@ -1024,6 +1025,46 @@ body.form[data-view="order"] .act,body.dock-form[data-active-form="order"] .act{
 html.lite #order-builder button,html.lite .board-batches button{transition:none;transform:none}
 @media(prefers-reduced-motion:reduce){#order-builder button,.board-batches button{transition:none;transform:none!important}}
 
+.order-readiness{display:grid;gap:7px;margin:6px 0 14px;color:var(--t2);font-size:13px;overflow-wrap:anywhere}
+.order-readiness b{color:var(--t1)}
+.order-readiness .bar{background:var(--s3);height:5px}
+.order-readiness .bar i{background:var(--wood);animation:none}
+.order-actions [data-a="packorder"],.order-actions [data-a="packorder"] ~ button:last-child:nth-child(even){grid-column:1/-1}
+.order-actions [data-a="packorder"] ~ [data-a="pdf"]:nth-child(odd){grid-column:auto}
+.order-actions button,#catalog [data-a="planboard"],.cart-shortage .btn{white-space:normal;overflow-wrap:anywhere}
+#catalog [data-a="planboard"]{font-size:14px;min-height:44px;padding:8px 12px}
+#order-builder .board-heading,.cart-shortage{overflow-wrap:anywhere}
+#cart-editor[data-form-row="planboard"] .chips{margin:6px 0 0;padding:0}
+#cart-editor[data-form-row="planboard"] .board-type{margin:0}
+#packing,#pack-fields,#pack-lines{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+#packing .fld{grid-column:auto;margin:0}
+#packing input,#packing select{min-width:0;font-size:16px}
+#packing .hint{font-size:14px;color:var(--t2);line-height:1.45}
+#packing .pack-batch{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,26%);align-items:center;gap:10px;padding:10px 12px;background:var(--s1);border:1px solid var(--line2);border-radius:16px}
+#packing .pack-batch small{display:block;color:var(--t2);margin-top:4px}
+#packing .pack-batch input{text-align:center;padding:0 6px}
+#pack-preview{font-weight:600;line-height:1.5}
+#packing .btn,.stackb [data-a="packorder"]{white-space:normal;overflow-wrap:anywhere;padding:10px 12px}
+#packing button{transition:transform 100ms var(--ease)}
+#packing button:active{transform:scale(.97)}
+html.lite :is(#order-builder,#packing) button{transition:none;transform:none}
+@media(prefers-reduced-motion:reduce){:is(#order-builder,#packing) button{transition:none;transform:none}}
+.seg.categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;min-width:0;max-width:100%;margin:0;border-radius:16px}
+.seg.categories button{min-width:0;padding:4px 3px;font-size:13px;border-radius:12px;white-space:normal;overflow-wrap:anywhere;transition:transform 100ms var(--ease)}
+#direct-sale{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px}
+#direct-sale .btn{min-height:44px;padding:8px 10px;font-size:14px;white-space:normal}
+#direct-sale .fld{grid-column:auto}
+#stock-flow .dl b,#sr .stats-production .dl b{white-space:normal;text-align:right}
+#timber-list{max-height:39dvh;overflow-y:auto}
+#pack-extra,#catalog-boards,#timber-catalog,#pole-source,.timber-options{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+#pole-source{margin:0 0 16px}
+#stock-flow:not(:empty){display:grid;gap:12px;margin:0 0 16px}
+#stock-flow .dl,#sr .dl{flex-wrap:wrap;gap:8px;min-width:0}
+#stock-flow .dl b,#sr .dl b{margin-left:auto}
+.timber-options .chip{flex:1;padding:0 6px}
+@media(min-width:1000px){.metrics{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:999px){.metrics .metric:last-child{grid-column:1/-1;min-height:0}}
+@media(min-width:600px){.filterbar .seg.categories{display:flex;flex-basis:380px}}
 </style>
 </head>
 <body class="noauth">
@@ -1159,7 +1200,7 @@ function clearRolePreview() {
 }
 const canSuper = () => S.isSuperAdmin && !S.previewRole;
 let CFG = {pdf_send: true}; // настройки с сервера (/config)
-const D = {boards: [], logs: [], orders: [], con: {}, cl: [], debts: [], fw: {raw_m3: 0}, staff: [], invites: []};
+const D = {boards: [], logs: [], poles: [], orders: [], con: {}, cl: [], debts: [], fw: {raw_m3: 0}, staff: [], invites: []};
 function formMemory() {
   try { return JSON.parse(localStorage.getItem('mem_org_' + S.orgId) || '{}') || {}; }
   catch { return {}; }
@@ -1249,7 +1290,7 @@ function resetOrgState(id) {
   statsRequest++;
   cancelJournal();
   adjustmentRequest?.abort();
-  Object.assign(D, {boards: [], logs: [], orders: [], con: {}, cl: [], debts: [], fw: {raw_m3: 0}, staff: [], invites: []});
+  Object.assign(D, {boards: [], logs: [], poles: [], orders: [], con: {}, cl: [], debts: [], fw: {raw_m3: 0}, staff: [], invites: []});
   journalLinks.clear();
   Object.assign(S, {orgId: +id || 0, org: null, previewRole: '', tab: 'home', stack: [], jt: '', jq: '', wt: 'boards', wq: '', wsp: '', of: 'all', oq: '', donefilter: 'all', cq: '', staffq: '', range: 'month'});
   FK = null;
@@ -1350,12 +1391,13 @@ async function loadPages(path, limit, stopAfter) {
 }
 async function loadStock() {
   const epoch = orgEpoch;
-  const [b, l, f] = await Promise.all([loadPages('/boards', 1000), loadPages('/logs', 500), safe('/firewood/stock')]);
+  const [b, l, f, p] = await Promise.all([loadPages('/boards', 1000), loadPages('/logs', 500), safe('/firewood/stock'), safe('/poles')]);
   if (epoch !== orgEpoch) throw staleRequest;
   if (b) D.boards = b;
   if (l) D.logs = l;
   if (f) D.fw = f;
-  return !!b && !!l && !!f;
+  if (p) D.poles = p;
+  return !!b && !!l && !!f && !!p;
 }
 async function ensureCon() { if (Object.keys(D.con).length) return true; const list = await safe('/contractors'); if (!list) return false; D.cl = list; list.forEach(c => D.con[c.id] = c.name); return true; }
 
@@ -1411,7 +1453,7 @@ function settle(v) {
 const TABS = ['home', 'stock', 'orders', 'journal', 'stats'];
 const TT = {stock: 'Склад', orders: 'Заказы', journal: 'Журнал', stats: 'Отчёты', profile: 'Профиль', staff: 'Сотрудники', cons: 'Контрагенты', adjlog: 'Корректировки склада', receipts: 'Приходы досок'};
 const canOrd = () => S.role === 'manager' || S.role === 'master';
-const jSegs = () => [canOrd() && ['arrivals', 'Приходы'], S.role !== 'master' && ['production', 'Распилы'], canOrd() && ['sales', 'Продажи']].filter(Boolean);
+const jSegs = () => [canOrd() && ['arrivals', 'Приходы'], S.role !== 'master' && ['production', 'Распилы'], canOrd() && ['sales', 'Продажи'], ['poles', 'Столбы']].filter(Boolean);
 
 function buildTabs() {
   const t = [['home', 'home', 'Главная'], ['stock', 'box', 'Склад']];
@@ -1503,8 +1545,9 @@ function orderStatusButtons(o, detail = false) {
   if (!canOrd() || !isOpen(o)) return '';
   const cls = detail ? 'btn ghost' : '';
   const start = o.status === 'new' ? `<button class="${cls}" data-a="ostatus" data-v="${esc(o.id)}:in_progress">Взять в работу</button>` : '';
-  if (!detail) return start;
-  return `${start}<button class="${cls} order-cancel" data-a="ostatus" data-v="${esc(o.id)}:canceled">Отменить заказ</button>`;
+  const pack = `<button class="${detail ? 'btn' : 'primary'}" data-a="packorder" data-v="${esc(o.id)}">${detail ? 'Добавить / укомплектовать со склада' : 'Добавить со склада'}</button>`;
+  if (!detail) return pack + start;
+  return `${pack}${start}<button class="${cls} order-cancel" data-a="ostatus" data-v="${esc(o.id)}:canceled">Отменить заказ</button>`;
 }
 const STC = {new: '#d8c7a1', in_progress: '#9db8d8', completed: '#86d4ae', canceled: '#e8a29a'};
 const SI = {new: 'sNew', in_progress: 'sProg', completed: 'sDone', canceled: 'sCanc'};
@@ -1532,7 +1575,8 @@ const cents = n => fixedUnits(n, 2);
 const moneySum = (rows, get) => rows.reduce((sum, row) => sum + cents(get(row)), 0) / 100;
 const lineCents = (priceCents, litres) => (BigInt(priceCents) * BigInt(litres) + 500n) / 1000n;
 const oDue = o => Math.max(cents(osum(o)) - cents(oPaid(o)), 0) / 100;
-const payTxt = o => { const t = osum(o); if (t <= 0 || o.status === 'canceled') return ''; return oDue(o) === 0 ? 'оплачен' : oPaid(o) > 0 ? 'долг ' + fmt(oDue(o), 2) + ' ₽' : 'не оплачен'; };
+const overpaid = o => Math.max(cents(oPaid(o)) - cents(osum(o)), 0) / 100;
+const payTxt = o => { if (overpaid(o)) return 'Переплата ' + moneyText(overpaid(o)); const t = osum(o); if (t <= 0 || o.status === 'canceled') return ''; return oDue(o) === 0 ? 'оплачен' : oPaid(o) > 0 ? 'долг ' + fmt(oDue(o), 2) + ' ₽' : 'не оплачен'; };
 const onum = o => o?.order_number || '—';
 const orderNumberFor = id => onum(D.orders.find(o => o.id == id) || D.debts.find(o => o.order_id == id));
 function soldBoardLine(p) {
@@ -1542,17 +1586,47 @@ function soldBoardLine(p) {
   return `${label} — ${fmt(p.count,0)} шт` + (p.volume_m3 != null ? ` · ${fmt(p.volume_m3,3)} м³` : '') +
     (amount != null ? ` × ${fmt(p.price,2)} ₽/м³ = ${fmt(amount,2)} ₽` : '');
 }
-const orderContents = o => [...(o.items || []).map(soldBoardLine), ...(o.firewood_items || []).map(p=>`${FW_NAMES[p.kind] || 'Дрова'} — ${fmt(p.volume_m3,3)} м³`)];
-const oRow = o => { const t = osum(o), paid=oPaid(o), contents=orderContents(o); if(o.status==='completed' && oDue(o)===0) return `<button class="order-card order-compact" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))} · ${esc(sdate(o.created_at))}</b><small>${esc(D.con[o.contractor_id]||'Клиент не указан')}</small></span><span class="compact-total"><b>${fmt(t,2)} ₽</b><small>✓ Оплачен</small></span><span class="compact-content">${esc(contents.join('; '))}</span></button>`; return `<article class="order-card">
+const poleSpec = p => ({species:p.species, length_mm:p.length_mm, diameter_mm:p.diameter_mm || 0});
+const poleKey = p => JSON.stringify(poleSpec(p));
+const poleLabel = p => `Столб ${p.species} ${lenM(p.length_mm)}` + (p.diameter_mm ? ` · Ø${p.diameter_mm} мм` : '');
+const logLabel = p => `Бревно ${p.species} Ø${p.diameter_mm} мм · ${lenM(p.length_mm)} · №${p.position_number} · партия №${p.batch_number}`;
+function groupPoles(items = D.poles) {
+  const groups = new Map();
+  for (const p of items) {
+    const key = poleKey(p);
+    if (!groups.has(key)) groups.set(key,{...poleSpec(p),count:0,batches:[]});
+    groups.get(key).count += p.count;
+    groups.get(key).batches.push(p);
+  }
+  return new Map([...groups].sort(([,a],[,b]) => a.species.localeCompare(b.species,'ru') || a.length_mm-b.length_mm || a.diameter_mm-b.diameter_mm));
+}
+function timberLines(o) {
+  const ready = p => isOpen(o) && p.ready_count != null ? ` · Готово ${fmt(p.ready_count,0)} из ${countText(p.count)}` : '';
+  return [...(o.log_items || []).map(p => `${logLabel(p)} — ${countText(p.count)} · ${sawVolume(p.volume_m3)} × ${moneyText(p.price)}/м³ = ${moneyText(p.amount)}` + ready(p)),
+    ...(o.pole_items || []).map(p => `${poleLabel(p)} — ${countText(p.count)} × ${moneyText(p.price)}/шт = ${moneyText(p.amount)}` + ready(p))];
+}
+function orderReadiness(o) {
+  if (!isOpen(o) || !Number.isInteger(o.readiness)) return '';
+  const n = o.readiness;
+  const text = n === 100 ? 'готов к отгрузке' :
+    o.missing_count ? 'не хватает ' + countText(o.missing_count) :
+    o.missing_positions ? 'не хватает товара' : 'ждёт комплектации';
+  return `<div class="order-readiness"><span><b>Готовность ${n}%</b> · ${text}</span>
+    <div class="bar"><i style="--w:${n}%"></i></div></div>`;
+}
+const orderContents = o => [...timberLines(o), ...(o.items || []).map(p => soldBoardLine(p) +
+  (isOpen(o) && p.ready_count != null ? ` · Готово ${fmt(p.ready_count,0)} из ${countText(p.count)}` : '')), ...(o.firewood_items || []).map(p=>`${FW_NAMES[p.kind] || 'Дрова'} — ${fmt(p.volume_m3,3)} м³`)];
+const oRow = o => { const t = osum(o), paid=oPaid(o), contents=orderContents(o); if(o.status==='completed' && oDue(o)===0 && !overpaid(o)) return `<button class="order-card order-compact" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))} · ${esc(sdate(o.created_at))}</b><small>${esc(D.con[o.contractor_id]||'Клиент не указан')}</small></span><span class="compact-total"><b>${fmt(t,2)} ₽</b><small>✓ Оплачен</small></span><span class="compact-content">${esc(contents.join('; '))}</span></button>`; return `<article class="order-card">
 <button class="order-head" data-a="order" data-v="${esc(o.id)}"><span><b>Заказ №${esc(onum(o))}</b><small>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</small></span>${stl(o.status)}</button>
+${orderReadiness(o)}
 ${contents.length ? `<div class="order-content">${contents.map(x=>`<span>${esc(x)}</span>`).join('')}</div>` : ''}
-<div class="payment-summary"><span>Оплачено <b>${fmt(paid,2)}&nbsp;₽</b></span><span>${o.status==='canceled' ? 'Отменён' : 'Долг '+fmt(oDue(o),2)+' ₽'}</span></div>
+<div class="payment-summary"><span>Оплачено <b>${fmt(paid,2)}&nbsp;₽</b></span><span>${o.status==='canceled' ? 'Отменён' : overpaid(o) ? payTxt(o) : 'Долг '+fmt(oDue(o),2)+' ₽'}</span></div>
 <div class="bar"><i style="--w:${t>0 ? Math.min(100,paid/t*100) : 0}%"></i></div>
 <div class="order-meta"><span>${esc(odate(o,{day:'numeric',month:'short'}))}</span><b>${fmt(t,2)} ₽</b></div>
 <div class="order-actions">
   ${orderStatusButtons(o)}
-  ${canOrd() && isOpen(o) ? `<button class="primary" data-a="done" data-v="${esc(o.id)}">Завершить</button>` : ''}
-  ${canOrd() && o.status!=='canceled' && t>0 ? `<button class="${o.status==='completed' ? 'primary' : ''}" data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}
+  ${canOrd() && isOpen(o) ? `<button class="${o.readiness === 100 ? 'primary' : ''}" data-a="done" data-v="${esc(o.id)}" data-updated-at="${esc(o.updated_at)}">Завершить</button>` : ''}
+  ${canOrd() && o.status!=='canceled' && (t>0 || paid>0) ? `<button class="${o.status==='completed' ? 'primary' : ''}" data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}
   ${o.status !== 'canceled' ? `<button data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>` : ''}
 </div></article>`; };
 const pl = (n, f) => { n = Math.abs(n) % 100; const k = n % 10; return n > 10 && n < 20 ? f[2] : k > 1 && k < 5 ? f[1] : k === 1 ? f[0] : f[2]; };
@@ -1598,10 +1672,11 @@ async function vHome() {
   const bv = sum(D.boards,'volume_m3'), bc = sum(D.boards,'count'), lv = sum(D.logs,'volume_m3');
   const open = D.orders.filter(isOpen), ready = (+D.fw.split_m3 || 0) + (+D.fw.round_m3 || 0);
   const batches = new Set(D.logs.map(x=>x.arrival_id)).size;
-  const metric = (label,value,sub,tab) => `<button class="metric" data-a="homekpi" data-v="${tab}"><span class="metric-label">${label}<i>${ic(({boards:"box",logs:"arrival",firewood:"box",orders:"order",journal:"sawing"})[tab])}</i></span><strong>${value}</strong><small>${sub}</small></button>`;
+  const metric = (label,value,sub,tab) => `<button class="metric" data-a="homekpi" data-v="${tab}"><span class="metric-label">${label}<i>${ic(({boards:"box",logs:"arrival",poles:"box",firewood:"box",orders:"order",journal:"sawing"})[tab])}</i></span><strong>${value}</strong><small>${sub}</small></button>`;
   $('#hd').innerHTML = `<div class="metrics">
     ${metric('Пиломатериалы',fmt(bv,2)+' м³',fmt(bc,0)+' шт','boards')}
     ${metric('Сырьё · брёвна',fmt(lv,2)+' м³',batches+' '+pl(batches,['партия','партии','партий']),'logs')}
+    ${metric('Столбы',countText(sum(D.poles,'count')),'На складе','poles')}
     ${metric('Готовые дрова',fmt(ready,2)+' м³','Колотые и чурбаки','firewood')}
     ${canOrd() ? metric('Активные заказы',orders ? open.length : '—',orders ? 'В работе' : 'Не удалось загрузить','orders') : metric('Производство','Распил','Перейти в журнал','journal')}
     </div><div class="shift-grid"><section id="tdy" class="workspace-card"></section>
@@ -1620,6 +1695,7 @@ async function homeExtra() {
   if (!panel.isConnected) return;
   const sIn=x=>sum(x.logs||[],'volume_m3'), sOut=x=>sum(x.boards||[],'volume_m3');
   const today=(rows,date,volume)=>tot(rows.filter(x=>dayKey(x[date])===td),volume);
+  const soldPoles = sal && today(sal,'created_at',x=>sum(x.pole_items||[],'count'));
   const shift=[
     ['Пришло',arr && wood ? today(arr,'arrival_date',x=>sum(x.items||[],'volume_m3'))+today(wood,'arrival_date',x=>x.volume_m3) : null],
     ['Распилено',saw ? today(saw,'date',sIn) : null],
@@ -1629,11 +1705,12 @@ async function homeExtra() {
   const total=stock.reduce((n,row)=>n+row[1],0);
   panel.innerHTML=`<div class="sh"><h2>Смена за сегодня</h2><small>${sdate(td)}</small></div>
     <div class="shift-values">${shift.map(([label,n])=>`<div><small>${label}</small><strong>${n==null?'—':fmt(n,2)+' м³'}</strong></div>`).join('')}</div>
+    ${soldPoles ? `<div class="dl"><span>Продано столбов</span><b>${countText(soldPoles)}</b></div>` : ''}
     <h3>Структура склада</h3>${stock.map(([label,n])=>{const pc=total?n/total*100:0;return `<div class="stock-share"><span>${label}</span><b>${fmt(n,2)} м³</b><small>${fmt(pc,0)}%</small><i class="track"><i style="width:${pc}%"></i></i></div>`}).join('')}`;
   const ev = [];
   (arr || []).forEach(x => ev.push({id: x.id, d: x.arrival_date, i: 'arrival', t: 'Приход леса', s: D.con[x.supplier_id] || 'Поставщик не указан', v: fmt(sum(x.items || [], 'volume_m3'), 2) + ' м³'}));
   (saw || []).forEach(x => ev.push({id: x.id, d: x.date, i: 'sawing', t: 'Распил', s: 'Сырья ' + fmt(sIn(x), 2) + ' м³', v: fmt(sOut(x), 2) + ' м³'}));
-  (sal || []).forEach(x => ev.push({id: x.id, d: x.created_at, i: 'cash', t: 'Продажа', s: D.con[x.contractor_id] || 'Клиент не указан', v: fmt(x.total_volume, 3) + ' м³'}));
+  (sal || []).forEach(x => ev.push({id: x.id, d: x.created_at, i: 'cash', t: 'Продажа', s: D.con[x.contractor_id] || 'Клиент не указан', v: x.pole_items?.length ? moneyText(x.total_price) : fmt(x.total_volume, 3) + ' м³'}));
   (wood||[]).forEach(x=>ev.push({id:x.id,d:x.arrival_date,i:'box',t:'Приход дров',s:D.con[x.supplier_id]||'Поставщик не указан',v:fmt(x.volume_m3,2)+' м³'}));
   const last = ev.filter(e => dayKey(e.d)).sort((a, b) => (new Date(b.d) - new Date(a.d)) || (b.id - a.id)).slice(0, 8);
   $('#rcn').innerHTML=`<div class="sh"><h2>Последние операции</h2><button class="lnk" data-a="go" data-v="journal">Весь журнал →</button></div>${last.length ? last.map(e=>`<div class="event-row"><i>${ic(e.i)}</i><strong>${e.t}</strong><span class="event-detail">${esc(e.s)}</span><small class="event-kind">${e.i==='cash'?'Сбыт':e.i==='sawing'?'Производство':'Приёмка'}</small><b>${e.v}</b><time>${esc(when(e.d))}</time></div>`).join('') : '<p class="mut">Операций пока нет</p>'}`;
@@ -1644,7 +1721,7 @@ async function homeExtra() {
 const journalLinks = new Map();
 const journalPageSize = 50;
 const journalFeeds = {
-  arrivals: ['/arrivals', '/firewood/arrivals'], production: ['/sawing'], sales: ['/sales'],
+  arrivals: ['/arrivals', '/firewood/arrivals'], production: ['/sawing'], sales: ['/sales'], poles: ['/pole-operations'],
 };
 let journalState = null, journalTimer = 0;
 
@@ -1703,16 +1780,24 @@ function jProduction(ops) {
         `Получено досок · ${sawVolume(out)}`, `Горбыль и опилки · ${sawVolume(x.waste_volume ?? inp - out)}`]);
   }) : none('Распилов пока нет');
 }
+function jPoles(ops) {
+  if (!ops.length) return none('Операций со столбами пока нет');
+  return byDay(ops, x => x.created_at, x => journalCard('poles',x,
+    (x.log_id ? 'Нарезка' : 'Внесение') + ' №' + x.id,
+    x.log_id ? `Брёвна · ${countText(x.log_count)} · ${sawVolume(x.log_volume_m3)}` : 'Прямой приход',
+    countText(sum(x.poles,'initial_count')), x.log_id ? 'Обрезки · ' + lenM(x.waste_mm) : 'Столбы',
+    x.poles.map(p => poleLabel(p) + ' — ' + countText(p.initial_count))));
+}
 function jSales(sales) {
   return sales.length ? tots([['Продаж', sales.length], ['Объём, м³', fmt(sum(sales, 'total_volume'), 3)], ['Сумма, ₽', fmtR(moneySum(sales, s => s.total_price))]]) + byDay(sales, x => x.created_at, x => journalCard('sale', x, `Продажа №${x.sale_number}`,
-    [D.con[x.contractor_id] || 'Клиент не указан', x.truck_number && 'машина ' + x.truck_number, x.order_number && 'заказ №' + x.order_number].filter(Boolean).join(', '), `${fmt(x.total_price, 2)} ₽`, `${fmt(x.total_volume, 3)} м³`,
-    [...(x.items || []).map(soldBoardLine), ...(x.firewood_items || []).map(i => `Дрова · ${FW_NAMES[i.kind] || i.kind}: ${fmt(i.volume_m3, 3)} м³ × ${fmt(i.price, 2)} ₽/м³`), ...(+x.delivery_price > 0 ? ['Доставка ' + fmt(x.delivery_price, 2) + ' ₽'] : []), ...(+x.extra_price > 0 ? ['Услуги ' + fmt(x.extra_price, 2) + ' ₽'] : [])])
+    [D.con[x.contractor_id] || 'Клиент не указан', x.truck_number && 'машина ' + x.truck_number, x.order_number && 'заказ №' + x.order_number].filter(Boolean).join(', '), `${fmt(x.total_price, 2)} ₽`, x.pole_items?.length ? 'Столбы · '+countText(sum(x.pole_items,'count')) : `${fmt(x.total_volume, 3)} м³`,
+    [...timberLines(x), ...(x.items || []).map(soldBoardLine), ...(x.firewood_items || []).map(i => `Дрова · ${FW_NAMES[i.kind] || i.kind}: ${fmt(i.volume_m3, 3)} м³ × ${fmt(i.price, 2)} ₽/м³`), ...(+x.delivery_price > 0 ? ['Доставка ' + fmt(x.delivery_price, 2) + ' ₽'] : []), ...(+x.extra_price > 0 ? ['Услуги ' + fmt(x.extra_price, 2) + ' ₽'] : [])])
   ) : none('Продаж пока нет');
 }
 function vJournal() {
   const sg = jSegs(), v = $('#view');
   if (!sg.some(x => x[0] === S.jt)) S.jt = sg[0][0];
-  v.innerHTML = `<div class="filterbar"><div class="srch">${ic('search')}<input id="jq" aria-label="Поиск в журнале" placeholder="Номер, контрагент, машина" value="${esc(S.jq || '')}"></div>${sg.length > 1 ? `<div class="seg">${sg.map(([k, l]) => `<button class="${S.jt === k ? 'on' : ''}" data-a="jt" data-v="${k}">${l}</button>`).join('')}</div>` : ''}</div>
+  v.innerHTML = `<div class="filterbar"><div class="srch">${ic('search')}<input id="jq" aria-label="Поиск в журнале" placeholder="Номер, контрагент, машина" value="${esc(S.jq || '')}"></div>${sg.length > 1 ? `<div class="seg categories">${sg.map(([k, l]) => `<button class="${S.jt === k ? 'on' : ''}" data-a="jt" data-v="${k}">${l}</button>`).join('')}</div>` : ''}</div>
     <div id="jl"></div><p id="jempty" class="empty" role="status" hidden>По запросу ничего не найдено</p>
     <button type="button" id="jmore" class="btn ghost" data-a="jmore" hidden>Показать ещё</button>`;
   setAct('journal');
@@ -1739,7 +1824,7 @@ function startJournalSearch(debounce = false) {
   const state = journalState = {
     q, tab: S.jt, box: $('#jl'), more: $('#jmore'), empty: $('#jempty'),
     controller: new AbortController(), expanded: new Map(), rows: [], busy: false,
-    contractorsReady: S.jt === 'production',
+    contractorsReady: S.jt === 'production' || S.jt === 'poles',
     streams: journalFeeds[S.jt].map(path => ({path, offset: 0, hasMore: true, buffer: []})),
   };
   journalLinks.clear();
@@ -1797,7 +1882,7 @@ async function loadJournalPage(state) {
     state.empty.hidden = !state.q || !!state.rows.length;
     state.more.hidden = !streams.some(stream => stream.hasMore || stream.buffer.length);
     if (rows.length || !state.rows.length) {
-      const render = {arrivals: jArrivals, production: jProduction, sales: jSales}[state.tab];
+      const render = {arrivals: jArrivals, production: jProduction, sales: jSales, poles: jPoles}[state.tab];
       journalLinks.clear();
       state.box.innerHTML = state.empty.hidden ? render(state.rows) : '';
     }
@@ -1817,15 +1902,23 @@ async function loadJournalPage(state) {
 async function vStock(fetchNew = true) {
   const v = $('#view');
   if (fetchNew) { v.innerHTML = sk(5); const ok = await loadStock(); if (S.cur !== 'stock') return; if (!ok) { v.innerHTML = fail('Не удалось загрузить склад', 'stock'); return; } }
-  const fwOn = S.wt === 'firewood', list = S.wt === 'boards' ? D.boards : D.logs, sps = fwOn ? [] : [...new Set(list.map(x => x.species || '—'))];
+  const fwOn = S.wt === 'firewood', list = S.wt === 'boards' ? D.boards : S.wt === 'poles' ? D.poles : D.logs, sps = fwOn ? [] : [...new Set(list.map(x => x.species || '—'))];
   v.innerHTML = `<div class="filterbar stock-filter"><div class="srch">${ic('search')}<input id="q" placeholder="${fwOn ? 'Поиск по остаткам дров' : 'Поиск: порода, размер, №'}" aria-label="Поиск" value="${esc(S.wq)}"></div>
-    <div class="seg">${[['boards', 'Пиломатериалы'], ['logs', 'Сырьё'], ['firewood', 'Дрова']].map(([k, l]) => `<button class="${S.wt === k ? 'on' : ''}" data-a="wt" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="seg categories">${[['boards', 'Пиломатериалы'], ['logs', 'Сырьё'], ['poles', 'Столбы'], ['firewood', 'Дрова']].map(([k, l]) => `<button class="${S.wt === k ? 'on' : ''}" data-a="wt" data-v="${k}">${l}</button>`).join('')}</div>
     ${sps.length > 1 ? `<div class="chips"><button class="chip ${S.wsp ? '' : 'on'}" data-a="sp" data-v="">Все</button>${sps.map(x => `<button class="chip ${S.wsp === x ? 'on' : ''}" data-a="sp" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
     </div>${S.wt === 'boards' && canOrd() ? `<div class="receipt-actions">
       <button class="btn rip" data-a="mk" data-v="receipt">Внести доски</button>
       <button class="btn ghost" data-a="receipts">История внесений</button>
-    </div>` : ''}<div id="ssum"></div><div id="sl"></div>`;
+    </div>` : S.wt === 'poles' ? `<div class="receipt-actions">
+      <button class="btn" data-a="mk" data-v="polecut">Напилили столбы из бревна</button>
+      ${canOrd() ? '<button class="btn ghost" data-a="mk" data-v="polereceipt">Внести столбы</button>' : ''}
+    </div>` : ''}<div id="ssum"></div><div id="stock-flow"></div><div id="sl"></div>`;
   stockList();
+  if (S.role === 'manager' && ['logs','poles'].includes(S.wt)) {
+    const box = $('#stock-flow'), [a,b] = rng('month');
+    const data = await safe(`/statistics?start_date=${a}&end_date=${b}`);
+    if (box.isConnected && data) box.innerHTML = timberReport(data,S.wt,'с начала месяца');
+  }
 }
 const KEYS = new WeakMap();
 const skey = x => {
@@ -1889,7 +1982,34 @@ function diameterRange(diameters) {
   const min = diameters[0][0], max = diameters.at(-1)[0];
   return min === max ? 'Ø' + min : `Ø${min}–${max}`;
 }
+function timberReport(d,tab,period) {
+  const row = (label,value) => `<div class="dl"><span>${label}</span><b>${value}</b></div>`;
+  const raw = (label,count,vol) => row(label, countText(count) + ' · ' + sawVolume(vol));
+  const body = tab === 'logs' ?
+    raw('Приход',d.total_logs_arrived_count,d.total_logs_arrived_volume) +
+    row('На доски',sawCount(d.total_logs_sawed_count,d.logs_count_incomplete)+' · '+sawVolume(d.total_logs_sawed_volume)) +
+    raw('На столбы',d.logs_cut_count,d.logs_cut_volume) +
+    raw('Продано целиком',d.logs_sold_count,d.logs_sold_volume) +
+    row('Выручка',moneyText(d.logs_sold_amount)) +
+    raw('На складе сейчас',d.logs_stock_count,d.logs_stock_volume) :
+    row('Напилено',countText(d.poles_cut_count)) +
+    row('Внесено напрямую',countText(d.poles_received_count)) +
+    row('Обрезки',lenM(d.pole_waste_mm)) +
+    row('Продано',countText(d.poles_sold_count)) +
+    row('Выручка',moneyText(d.poles_sold_amount)) +
+    row('На складе сейчас',countText(d.poles_stock_count));
+  return `<section class="workspace-card stats-production"><h2>${tab === 'logs' ? 'Брёвна' : 'Столбы'} ${period}</h2>${body}</section>`;
+}
 function stockList() {
+  if (S.wt === 'poles') {
+    const q = S.wq.trim().toLowerCase().replace('.',',');
+    const groups = [...groupPoles()].filter(([,p]) => (!S.wsp || p.species === S.wsp) &&
+      q.split(/\s+/).every(word => (poleLabel(p)+' '+p.length_mm+' '+p.batches.map(b => '№'+b.operation_id).join(' ')).toLowerCase().includes(word)));
+    $('#ssum').innerHTML = tots([['Размеров',groups.length],['Столбы, шт',fmt(tot(groups,([,p])=>p.count),0)]]);
+    $('#sl').innerHTML = grp('Столбы','',groups.map(([key,p]) => li(esc(poleLabel(p)), 'Партий · '+p.batches.length,
+      countText(p.count),'',{a:'poleinfo',d:key})).join('') || none('Столбы не найдены','Проверьте фильтры или внесите новую партию'));
+    return;
+  }
   if (S.wt === 'firewood') {
     const f = D.fw || {raw_m3: 0};
     $('#ssum').innerHTML = tots([['Колотые, м³', fmt(f.split_m3||0,2)], ['Чурбаки, м³', fmt(f.round_m3||0,2)]]);
@@ -1968,9 +2088,266 @@ function orderList() {
     section('В работе / Активные',l.filter(isOpen))+section('Неоплаченные (с долгом)',l.filter(o=>o.status==='completed'&&oDue(o)>0))+ (l.some(o=>o.status==='completed'&&oDue(o)===0)?'<h2 class="grp">Архив (завершённые и оплаченные)</h2>'+months(l.filter(o=>o.status==='completed'&&oDue(o)===0)):'')+section('Отменённые',l.filter(o=>o.status==='canceled')):
     S.of==='done'?months(l):l.map(oRow).join('');
 }
+// Комплектация заменяет выбранные партии одной строки, не списывая склад.
+function updatePackedOrder(order) {
+  const index = D.orders.findIndex(o => o.id === order.id);
+  if (index >= 0) D.orders[index] = order;
+  if (S.cur === 'orders' && $('#ol')) orderList();
+}
+async function openPacking(id) {
+  if (!canOrd()) return;
+  const epoch = orgEpoch;
+  sheet('<h3>Добавить со склада</h3><section id="packing">' + sk(3) + '</section>');
+  const form = $('#packing');
+  const [order, loaded] = await Promise.all([safe('/orders/' + id), loadStock()]);
+  if (epoch !== orgEpoch || !form.isConnected) return;
+  if (!order || !loaded) {
+    form.innerHTML = `<p>Не удалось загрузить заказ и склад.</p><button class="btn ghost" data-a="packorder" data-v="${esc(id)}">Повторить</button>`;
+    return;
+  }
+  updatePackedOrder(order);
+  if (!isOpen(order)) {
+    form.textContent = 'Заказ закрыт или удалён.';
+    return;
+  }
+  const items = order.items || [];
+  form.packing = {order, groups:groupBoards(), poles:groupPoles()};
+  form.innerHTML = `<b>Заказ №${esc(onum(order))} · ${esc(D.con[order.contractor_id])}</b>
+    <p class="hint">До завершения заказа товар остаётся в свободной продаже.</p>
+    ${categoryButtons('packcategory')}
+    <div class="fld"><label for="pack-item">Что укомплектовать</label><div class="sel"><select id="pack-item">
+      <option value="0">Добавить новую позицию</option>
+      ${items.map(i => `<option value="${esc(i.id)}">${esc(boardLabel(i))} · ${fmt(i.ready_count,0)} из ${countText(i.count)} · ${moneyText(i.price)}/м³</option>`).join('')}
+    </select></div></div>
+    <div id="pack-fields"></div>
+    <div id="pack-preview" aria-live="polite"></div>
+    <button class="btn" data-a="savepack">Сохранить комплектацию</button>
+    <button class="btn ghost" data-a="order" data-v="${esc(id)}">Вернуться к заказу</button>`;
+  const select = $('#pack-item');
+  select.value = items.find(i => i.ready_count < i.count)?.id || 0;
+  select.onchange = () => packingFields(form);
+  form.oninput = e => { if (e.target.tagName === 'INPUT') packingPreview(form); };
+  packCategory(!+select.value && order.pole_items?.some(i => i.ready_count < i.count) ? 'pole' : 'board');
+}
+function packCategory(type) {
+  const form = $('#packing'), state = form.packing, {order,poles} = state;
+  markCategory('packcategory',type);
+  state.type = type;
+  $('#pack-item').closest('.fld').hidden = type !== 'board';
+  if (type === 'board') return packingFields(form);
+  const fields = $('#pack-fields');
+  const lookup = (label,options) => `<div class="fld"><label for="pack-choice">${label}</label><div class="sel"><select id="pack-choice">
+    ${options.map(([id,text])=>`<option value="${esc(id)}">${esc(text)}</option>`).join('')}</select></div></div><div id="pack-extra"></div>`;
+  if (type === 'whole') {
+    fields.innerHTML = lookup('Что укомплектовать',[
+      ['0','Добавить новую позицию'],...(order.log_items || []).map(l => [l.id,logLabel(l)+' · '+countText(l.count)])]);
+    $('#pack-choice').value = order.log_items?.find(l=>l.ready_count < l.count)?.id || 0;
+  } else if (type === 'pole') {
+    const items = order.pole_items || [];
+    fields.innerHTML = lookup('Заказанные столбы или новая позиция',[
+      ...items.map(p => [p.id,`${poleLabel(p)} · собрано ${p.packed_count} из ${countText(p.count)} · ${moneyText(p.price)}/шт`]),
+      ...[...poles].map(([key,p])=>[key,'Добавить · '+poleLabel(p)+' · '+countText(p.count)]),
+      ['new','Добавить размер под заказ']]);
+    const incomplete = items.find(i => i.ready_count < i.count);
+    if (incomplete) $('#pack-choice').value = incomplete.id;
+  } else fields.innerHTML = lookup('Вид дров',Object.entries(FW_NAMES));
+  $('#pack-choice').onchange = () => packExtraFields(form);
+  packExtraFields(form);
+}
+function packExtraFields(form) {
+  const {order,poles,type} = form.packing, key = $('#pack-choice').value;
+  const input = (id,label,value='',mode='numeric') => `<div class="fld"><label for="pack-${id}">${label}</label><input id="pack-${id}" value="${esc(value)}" inputmode="${mode}"></div>`;
+  let html = '', available = 0, current, item;
+  if (type === 'whole') {
+    current = order.log_items?.find(l => l.id == key);
+    html = `<div class="fld"><label for="pack-source">Брёвна на складе</label><div class="sel"><select id="pack-source">
+      ${D.logs.map(l => `<option value="${l.id}" ${l.id === current?.log_id ? 'selected' : ''}>${esc(logLabel(l))} · ${countText(l.count)}</option>`).join('')}
+    </select></div></div><p class="hint" id="pack-left"></p>`;
+  } else if (type === 'pole') {
+    current = (order.pole_items || []).find(p => p.id == key);
+    item = current || poles.get(key);
+    if (item) {
+      const others = (order.pole_items || []).filter(p => p !== current && poleKey(p) === poleKey(item));
+      available = Math.max(0,(poles.get(poleKey(item))?.count || 0) - sum(others,'packed_count'));
+      html = `<b>${esc(poleLabel(item))}</b><p class="hint">Доступно ${countText(available)}${current ?
+        ` · заказано ${countText(item.count)} · собрано ${countText(item.packed_count)} · ${moneyText(item.price)}/шт` : ''}</p>`;
+    } else html = input('species','Порода','Сосна','text')+input('len','Длина, мм',2000)+
+      `<div class="chips">${[2000,2500,3000].map(n=>`<button class="chip" data-a="packlength" data-v="${n}">${lenM(n)}</button>`).join('')}</div>`+
+      input('dia','Диаметр, мм (необязательно)');
+  } else {
+    available = Math.max(0, Math.round((D.fw[key+'_m3'] || 0)*1000)-tot((order.firewood_items || []).filter(i=>i.kind === key),i=>Math.round(i.volume_m3*1000)));
+    html = `<p class="hint">Доступно ${sawVolume(available/1000)}</p>`;
+  }
+  Object.assign(form.packing,{available,item,current});
+  const packingPole = current && type === 'pole';
+  $('#pack-extra').innerHTML = html + (type === 'firewood' ? input('vol','Объём, м³','','decimal') :
+    input('count',packingPole ? 'Собрано всего, шт' : 'Количество, шт',packingPole ? Math.min(current.count,available) : current?.count || 1)) +
+    (packingPole ? '' : input('price',type === 'pole' ? 'Цена за 1 шт, ₽' : 'Цена за м³, ₽',current?.price ?? '','decimal'));
+  if (type === 'whole') $('#pack-source').onchange = () => packingPreview(form);
+  packingPreview(form);
+}
+function packExtraPreview(form,preview,button) {
+  const {type,item,current,available,order} = form.packing;
+  const body = {expected_updated_at:order.updated_at};
+  const invalid = text => {preview.textContent=text;};
+  const count = fixedUnits($('#pack-count')?.value || '',0);
+  if (current && type === 'pole') {
+    button.textContent = 'Сохранить комплектацию';
+    if (!(count <= Math.min(available,current.count))) return invalid('Укажите количество в пределах заказа и наличия');
+    preview.textContent = count ? 'Будет собрано '+countText(count) : 'Подбор будет снят. Столбы останутся в плане.';
+    button.disabled = false;
+    return {...body,pole_item_id:current.id,packed_count:count,price:current.price};
+  }
+  button.textContent = current ? 'Сохранить замену' : 'Добавить в заказ';
+  const source = type === 'whole' && D.logs.find(l => l.id == $('#pack-source').value);
+  const others = source ? (order.log_items || []).filter(i=>i !== current && i.log_id === source.id) : [];
+  const remaining = source && !others.length ? source.count : 0;
+  if (type === 'whole') $('#pack-left').textContent = source ? logLabel(source)+' · доступно '+countText(Math.max(0,remaining)) : 'На складе нет брёвен';
+  const price = cents($('#pack-price').value);
+  if (!(price <= maxCents)) return invalid('Укажите цену с точностью до копейки');
+  let litres, amount, hint = '';
+  if (type === 'whole') {
+    if (others.length) return invalid('Эта позиция уже добавлена. Выберите строку заказа для изменения');
+    if (!source || !positiveInt(count) || count > remaining) return invalid('Укажите количество в пределах остатка');
+    const left = Math.round(source.volume_m3*1000);
+    litres = takeBoardLitres(remaining,left,count);
+    if (!litres) return invalid('Проверьте объём остатка');
+    body.log_item = {id:current?.id,log_id:source.id,count,price:price/100};
+  } else if (type === 'pole') {
+    const spec = item ? poleSpec(item) : {species:$('#pack-species').value.trim(),length_mm:fixedUnits($('#pack-len').value,0),
+      diameter_mm:fixedUnits($('#pack-dia').value.trim() || '0',0)};
+    const error = poleError({species:spec.species,len:spec.length_mm,dia:spec.diameter_mm,cnt:count});
+    if (error) return invalid(error);
+    body.pole_item = {...spec,count,price:price/100};
+    amount = price * count;
+    if (count > available) hint = ' · Под заказ '+countText(count-available);
+  } else {
+    litres = fixedUnits($('#pack-vol').value,3);
+    if (!(litres > 0 && litres <= available)) return invalid('Укажите объём в пределах остатка');
+    body.firewood_item = {kind:$('#pack-choice').value,volume_m3:litres/1000,price:price/100};
+  }
+  amount ??= Number(lineCents(price,litres));
+  const total = cents(osum(order))+amount-cents(current?.amount || 0);
+  if (total > maxCents) return invalid('Слишком большая сумма заказа');
+  preview.textContent = (litres ? sawVolume(litres/1000) : countText(count))+' · '+moneyText(amount/100)+' · Итого '+moneyText(total/100)+hint;
+  button.disabled = false;
+  return body;
+}
+function packingFields(form) {
+  const {order, groups} = form.packing;
+  const item = (order.items || []).find(i => i.id == $('#pack-item').value);
+  form.packing.item = item;
+  const options = item ? [] : [...groups].sort(([,a],[,b]) => compareBoards(a,b));
+  $('#pack-fields').innerHTML = (item ?
+    boardHeading(item) + `<p class="hint">Заказано ${countText(item.count)} · собрано ${countText(item.packed_count)} · доступно из них ${countText(item.ready_count)}<br>
+      Цена ${moneyText(item.price)}/м³. Укажите весь новый состав этой строки, включая ранее добавленные доски.</p>` :
+    `<div class="fld"><label for="pack-group">Доски на складе</label><div class="sel"><select id="pack-group">
+      ${options.map(([key,b]) => `<option value="${esc(key)}">${esc(boardLabel(b))} · ${countText(b.count)}</option>`).join('')}
+    </select></div></div>
+    <div class="fld"><label for="pack-price">Цена за м³, ₽</label><input id="pack-price" inputmode="decimal" value="${esc(MEM.price ?? 9000)}"></div>`) +
+    '<div id="pack-lines"></div>';
+  if (!item) $('#pack-group').onchange = () => packingLines(form);
+  packingLines(form);
+}
+function packingLines(form) {
+  const {order, groups, item} = form.packing;
+  const key = item ? boardGroupKey(item) : $('#pack-group').value;
+  const group = groups.get(key);
+  // Другие строки этого же заказа не могут повторно использовать те же штуки.
+  const batches = (group?.batches || []).map(b => ({...b, litres:fixedUnits(b.volume_m3,3)}));
+  const byID = new Map(batches.map(b => [b.id,b]));
+  for (const other of order.items || []) {
+    if (item === other || boardGroupKey(other) !== key) continue;
+    const fixed = other.picks?.length ? other.picks : other.board_id ? [{board_id:other.board_id,count:other.packed_count}] : [];
+    let need = other.packed_count;
+    const use = (b, n) => {
+      if (!b || !b.count || !n) return;
+      n = Math.min(b.count,n);
+      b.litres -= takeBoardLitres(b.count,b.litres,n);
+      b.count -= n;
+      need -= n;
+    };
+    if (fixed.length) for (const pick of fixed) use(byID.get(pick.board_id),pick.count);
+    else for (const b of batches) {
+      if (!need) break;
+      use(b,need);
+    }
+  }
+  const available = sum(batches,'count');
+  const manual = isUnedged(item || group || {});
+  Object.assign(form.packing,{batches,manual,available});
+  const picks = new Map((item?.picks || []).map(p => [p.board_id,p.count]));
+  if (!picks.size && item?.board_id) picks.set(item.board_id,item.packed_count);
+  const target = Math.min(available,item?.count ?? 1);
+  $('#pack-lines').innerHTML = (!available ? '<p class="hint">Подходящих свободных досок нет.</p>' : manual ?
+    `<p class="hint">Выберите партии необрезной доски. Для каждой укажите количество в штуках.</p>` +
+    batches.filter(b => b.count).map(b => `<label class="fld pack-batch"><span>Партия №${esc(b.position_number)}<small>${stockText(b.count,b.litres)}</small></span>
+       <input inputmode="numeric" data-batch="${esc(b.id)}" value="${Math.min(picks.get(b.id) || 0,b.count)}"></label>`).join('') :
+    `<div class="fld"><label for="pack-count">Количество, шт · свободно ${fmt(available,0)}</label>
+      <input id="pack-count" inputmode="numeric" value="${target}"></div><p class="hint">Сначала будут списаны самые ранние партии.</p>`) +
+    (item?.packed_count ? '<button class="btn ghost" data-a="clearpack">Снять комплектацию строки</button>' : '');
+  packingPreview(form);
+}
+function packingPreview(form) {
+  const {order, item, batches, available, manual} = form.packing;
+  const preview = $('#pack-preview'), button = $('[data-a="savepack"]',form);
+  button.disabled = true;
+  if (form.packing.type !== 'board') return packExtraPreview(form,preview,button);
+  const price = item ? cents(item.price) : cents($('#pack-price').value);
+  if (!(price <= maxCents)) { preview.textContent = 'Проверьте цену за м³'; return; }
+  let litres = 0, count = 0, need = available && !manual ? fixedUnits($('#pack-count').value,0) : 0;
+  const picks = [];
+  if (!(need <= available)) { preview.textContent = 'Укажите целое количество в пределах остатка'; return; }
+  const amounts = new Map($$('[data-batch]',form).map(el => [+el.dataset.batch,fixedUnits(el.value.trim() || '0',0)]));
+  for (const b of batches) {
+    const n = manual ? (amounts.get(b.id) ?? 0) : Math.min(b.count,need);
+    if (n === 0) continue;
+    if (!positiveInt(n) || n > b.count) { preview.textContent = 'Проверьте количество в партии №' + b.position_number; return; }
+    if (manual) {
+      const volume = takeBoardLitres(b.count,b.litres,n);
+      if (!volume) { preview.textContent = 'Нельзя разделить партию №' + b.position_number + ' с точностью до литра'; return; }
+      litres += volume;
+    } else need -= n;
+    picks.push({board_id:b.id,count:n});
+    count += n;
+  }
+  if (!count && !item?.packed_count) { preview.textContent = available ? 'Укажите количество досок' : ''; return; }
+  if (item && count > item.count) { preview.textContent = 'В этой строке заказано только ' + countText(item.count); return; }
+  if (!manual && count) litres = edgedLitres(item || batches[0],count);
+  const amount = Number(lineCents(price,litres));
+  const current = !item ? 0 : item.line_total != null ? cents(item.line_total) : Number(lineCents(price,fixedUnits(item.volume_m3,3)));
+  const total = cents(osum(order)) + (item && !manual ? 0 : amount - current);
+  if (total > maxCents || litres > 999999999999) { preview.textContent = 'Слишком большой объём или сумма'; return; }
+  const refund = cents(oPaid(order)) - total;
+  preview.innerHTML = (count ? `Выбрано ${stockText(count,litres)} · ${moneyText(amount/100)}` : 'Комплектация будет снята. Количество в плане сохранится.') +
+    `<p class="hint">Сумма заказа после сохранения ≈ ${moneyText(total/100)}${refund > 0 ? '<br>Переплата ' + moneyText(refund/100) : ''}</p>`;
+  button.textContent = !count ? 'Подтвердить снятие' : item ? 'Сохранить комплектацию' : 'Добавить в заказ';
+  button.disabled = false;
+  return {item_id:item?.id || 0, picks, price:price/100, expected_updated_at:order.updated_at};
+}
+async function savePacking() {
+  const form = $('#packing'), order = form.packing.order;
+  if (form.inert || !canOrd()) return;
+  const body = packingPreview(form);
+  if (!body) return;
+  form.inert = true;
+  try {
+    const updated = await api('/orders/' + order.id + '/items',{method:'PUT',body:JSON.stringify(body)});
+    if (!form.isConnected) return;
+    updatePackedOrder(updated);
+    notify('success');
+    toast(overpaid(updated) ? payTxt(updated) : 'Комплектация обновлена');
+    ACT.order(updated.id);
+    if (S.cur === 'home') run(vHome());
+  } catch (e) {
+    if (e === staleRequest || !form.isConnected) return;
+    toast(e.message,'err');
+    if (e.status === 409) return openPacking(order.id);
+  } finally { form.inert = false; }
+}
 async function doComplete(id, btn) {
   btn.disabled = true; btn.classList.add('busy');
-  try { await api(`/orders/${id}/complete`, {method: 'PUT'}); notify('success'); toast('Заказ завершён, продажа проведена'); }
+  try { await api(`/orders/${id}/complete`, {method: 'PUT', body:JSON.stringify({expected_updated_at:btn.dataset.updatedAt})}); notify('success'); toast('Заказ завершён, продажа проведена'); }
   catch (e) { if (e === staleRequest) return; notify('error'); toast(e.message, 'err'); }
   show(S.cur);
 }
@@ -2039,11 +2416,12 @@ async function loadStats() {
     const balances=stock ? row('Сырьё для дров',stock.raw_m3)+row('Колотые',stock.split_m3)+row('Чурбаки',stock.round_m3) :
       '<p class="mut">Не удалось загрузить данные по дровам.</p>';
     box.innerHTML=`<section class="rev"><p class="lbl">Выручка за период</p><div class="big">${fmt(R,2)} ₽</div><div class="rv-d">${pd ? dchip(R,PR)+'<span class="mut">Было '+fmt(PR,2)+' ₽</span>' : '<span class="mut">Прошлый период недоступен</span>'}</div></section>
-    ${tots([['Продано, м³',fmt(V,2)],['Пришло сырья, м³',fmt(A,2)],['Распилено, м³',fmt(W,2)]])}
+    ${tots([['Продано, м³',fmt(V,2)],['Пришло сырья, м³',fmt(A,2)],['На доски, м³',fmt(W,2)]])}
     <section class="workspace-card stats-production"><h2>Приход, распил и продажи</h2>
-    ${cmpRow('Пришло сырья',A,PA,mx)}${cmpRow('Распилено',W,PW,mx)}${cmpRow('Продано',V,PV,mx)}
-    <div class="efficiency"><div><span>Распилено от прихода</span><b>${A?fmt(W/A*100,0)+'%':'—'}</b></div><div><span>Продано от распила</span><b>${W?fmt(V/W*100,0)+'%':'—'}</b></div></div></section>
-    <section class="workspace-card stats-production"><h2>Распиловка за период</h2>
+    ${cmpRow('Пришло сырья',A,PA,mx)}${cmpRow('На доски',W,PW,mx)}${cmpRow('Продано',V,PV,mx)}
+    <div class="efficiency"><div><span>На доски от прихода</span><b>${A?fmt(W/A*100,0)+'%':'—'}</b></div><div><span>Выход досок</span><b>${yieldPct == null ? '—' : fmt(yieldPct,2)+'%'}</b></div></div></section>
+    ${timberReport(d,'logs','за период')}${timberReport(d,'poles','за период')}
+    <section class="workspace-card stats-production"><h2>Распиловка на доски за период</h2>
       <div class="dl"><span>Распилено брёвен</span><b>${sawCount(d.total_logs_sawed_count, d.logs_count_incomplete)}</b></div>
       <div class="dl"><span>Списано сырья</span><b>${sawVolume(W)}</b></div>
       <div class="dl"><span>Получено досок</span><b>${produced == null ? '—' : sawVolume(produced)}</b></div>
@@ -2166,6 +2544,9 @@ function conList() {
 
 /* ---------- сотрудники (только руководитель) ---------- */
 const tgId = u => String(u.username || '').replace(/^tg_/,'');
+const canManageStaff = u => !!u && (canSuper() || (S.role === 'manager' && u.id != uid() && !u.is_super_admin && ['master','worker'].includes(u.role)));
+const canDeleteStaff = u => canManageStaff(u) && u.id != uid();
+const canSetStaffPassword = u => canManageStaff(u) && u.kind === 'password';
 const staffBaseName = u => { const name=String(u.kind==='telegram'?u.name||'':u.username||'').trim();return /[\p{L}\p{N}]/u.test(name)?name:u.tg_username?'@'+u.tg_username:'Сотрудник #'+u.id; };
 const staffName = u => staffBaseName(u)+(u.id==uid()?' (вы)':'');
 const staffSub = u => u.kind==='telegram' ? (u.tg_username && staffBaseName(u)!=='@'+u.tg_username?'@'+u.tg_username:'Telegram') : 'Вход по паролю';
@@ -2445,6 +2826,7 @@ async function tgAuth() {
 const SP = ['Сосна', 'Ель', 'Лиственница', 'Берёза', 'Дуб'];
 const SIZES = ['100×25', '40×30', '50×30', '100×30', '150×30', '100×40', '100×50', '150×50', '200×50', '100×100', '150×150'];
 const SRC = {
+  poleLogs: () => [...groupLogs()].map(([key,g]) => [key,logGroupTitle(g)]),
   con: () => Object.entries(D.con),
   sup: () => conOpts('is_supplier'), car: () => conOpts('is_carrier'), cli: () => conOpts('is_client'),
   logs: () => [...sawingBatches()].filter(([, g]) => g.volume_m3 > 0).map(([key, g]) => [key,
@@ -2536,6 +2918,19 @@ FORM_ROWS.receiptboard = {title: 'Готовая доска', fields: [
   {k: 'species', l: 'Порода', t: 'txt', c: SP, v: 'Сосна', m: 1},
   ...FORM_ROWS.sawnboard.fields.map(f => f.k === 'cnt' ? {...f, v: 10} : f)
 ]};
+const poleFields = [
+  {k:'species',l:'Порода',t:'txt',c:SP,v:'Сосна'},
+  {k:'len',l:'Длина, мм',t:'num',v:2000,s:100,c:[2000,2500,3000]},
+  {k:'dia',l:'Диаметр, мм (необязательно)',t:'num',v:'',s:10},
+  {k:'cnt',l:'Количество, шт',t:'num',v:1,s:1}
+];
+FORM_ROWS.poleoutput = {title:'Готовые столбы', fields:poleFields};
+FORM_ROWS.pole = {fields:[...poleFields,{k:'price',l:'Цена за 1 шт, ₽',t:'num',v:'',s:10}]};
+FORM_ROWS.whole = {fields:[poleFields[3],{k:'price',l:'Цена за м³, ₽',t:'num',v:'',s:100}]};
+FORM_ROWS.planboard = {fields: [
+  ...FORM_ROWS.receiptboard.fields.filter(f => !['vol','cnt'].includes(f.k)),
+  ...FORM_ROWS.board.fields
+]};
 const ARRIVAL_ROWS = {log: '+ Ещё диаметр/порода в машине'};
 const ORDER_ROWS = {board: '+ Пиломатериалы', firewood: '+ Дрова'};
 const SAWING_ROWS = {sawnboard: '+ Ещё размер доски'};
@@ -2620,12 +3015,9 @@ function draftGroup(spec, group) {
 function takeCatalogLine(stock, count) {
   const b = stock.spec, manual = isUnedged(b);
   const left = Math.max(0, stock.available - stock.amount);
-  const missing = Math.max(0, count - left);
   stock.amount += count;
   stock.short = stock.amount > stock.available;
   // Для недостающих необрезных досок точный объём станет известен только после замера.
-  const estimate = n => !manual ? edgedLitres(b, n) : stock.available ? Math.round(stock.litres * n / stock.available) : null;
-  if (stock.short) stock.missingLitres = estimate(stock.amount - stock.available);
   let measured = 0, parts = 0;
   for (let need = Math.min(count, left); need > 0;) {
     parts++;
@@ -2651,13 +3043,13 @@ function takeCatalogLine(stock, count) {
     // У каждой затронутой партии должна быть хотя бы одна доля в литрах.
     return litres < parts ? 0 : litres;
   }
-  return missing && !stock.available ? null : measured + estimate(missing);
+  return measured;
 }
 function orderDraft(v) {
   const boards = v.groups || new Map(D.boards.map(b => [String(b.id), b]));
   const requested = new Map();
   const lines = new Map();
-  let volume = 0, count = 0, total = 0n, error = '';
+  let volume = 0, count = 0, total = 0n, error = '', poles;
   if (hasInvalidPDFText(v.notes) || hasInvalidPDFText(D.con[v.con])) error = PDF_TEXT_ERROR;
   for (const fee of [v.delivery, v.extra]) {
     const value = cents(fee);
@@ -2668,16 +3060,43 @@ function orderDraft(v) {
     const price = cents(row.price);
     if (!(price <= maxCents)) { error ||= 'Укажите цену от 0 до 9 999 999 999,99 ₽ с точностью до копейки'; continue; }
     let litres;
-    if (row.spec) {
+    if (row.type === 'whole') {
+      const item = D.logs.find(p => p.id === row.log_id);
+      if (!item) { error ||= 'Брёвна закончились. Выберите другую позицию'; continue; }
+      const key = 'log:' + row.log_id;
+      if (requested.has(key)) { error ||= 'Эти брёвна уже в заказе. Измените количество в добавленной строке'; continue; }
+      litres = takeBoardLitres(item.count,Math.round(item.volume_m3*1000),row.cnt);
+      if (!litres) { error ||= 'Укажите целое количество брёвен в пределах остатка'; continue; }
+      count += row.cnt;
+      requested.set(key,{key,label:logLabel(item),available:item.count,amount:row.cnt});
+    } else if (row.type === 'pole') {
+      const problem = poleError(row);
+      if (problem) { error ||= problem; continue; }
+      const pole = poleData(row), key = poleKey(pole);
+      poles ??= groupPoles();
+      const stock = requested.get(key) || {key,pole,label:poleLabel(pole),available:poles.get(key)?.count || 0,amount:0};
+      stock.amount += row.cnt;
+      stock.short = stock.amount > stock.available;
+      requested.set(key,stock);
+      count += row.cnt;
+      const amount = BigInt(price)*BigInt(row.cnt);
+      lines.set(row,{amount:Number(amount)/100});
+      total += amount;
+      continue;
+    } else if (row.spec) {
       const key = boardGroupKey(row.spec);
+      const {species,height_mm,width_mm,length_mm} = row.spec;
+      if (!species || species.length > 64) { error ||= 'Укажите породу до 64 символов'; continue; }
+      if (!positiveInt(height_mm) || !positiveInt(length_mm) || !(positiveInt(width_mm) || (isUnedged(row.spec) && width_mm === 0))) {
+        error ||= 'Укажите целые положительные размеры в мм'; continue;
+      }
       if (hasInvalidPDFText(row.spec.species) || hasInvalidPDFText(row.spec.grade)) error = PDF_TEXT_ERROR;
       if (!positiveInt(row.cnt)) { error ||= 'Укажите целое количество досок больше нуля'; continue; }
       const stock = requested.get(key) || draftGroup(row.spec, boards.get(key));
       requested.set(key, stock);
       count += row.cnt;
       litres = takeCatalogLine(stock, row.cnt);
-      if (litres == null) continue;
-      if (!litres) { error ||= `${stock.label} — объём списания или остатка равен нулю. Проверьте склад или объедините строки.`; continue; }
+      if (!litres && (!isUnedged(row.spec) || !stock.short || stock.invalid)) { error ||= `${stock.label} — объём списания или остатка равен нулю. Проверьте склад или объедините строки.`; continue; }
     } else if (row.type === 'board') {
       const b = boards.get(String(row.board));
       if (!b) { error ||= 'Выберите доску со склада'; continue; }
@@ -2713,7 +3132,7 @@ function orderDraft(v) {
     total += amount;
   }
   const stock = [...requested.values()];
-  const shortage = stock.find(s => s.short);
+  const shortage = stock.find(s => s.short && !s.spec && !s.pole);
   if (volume > 999999999999) error ||= 'Объём заказа не может превышать 999 999 999,999 м³';
   if (total > BigInt(maxCents)) error ||= 'Сумма заказа не может превышать 9 999 999 999,99 ₽';
   const invalid = error;
@@ -2721,8 +3140,69 @@ function orderDraft(v) {
   return {volume:volume/1000, total:invalid || (shortage && !v.groups) ? NaN : Number(total)/100,
     stock, error, invalid, count, lines};
 }
-const orderSummary = draft => `${fmt(draft.volume, 3)} м³ · ${Number.isFinite(draft.total) ? fmt(draft.total, 2) + ' ₽' : '—'}`;
+const orderSummary = draft => `${draft.count ? fmt(draft.count,0)+' шт · ' : ''}${draft.volume ? fmt(draft.volume,3)+' м³ · ' : ''}${Number.isFinite(draft.total) ? fmt(draft.total, 2) + ' ₽' : '—'}`;
+function poleData(row) {
+  return {species:row.species,length_mm:row.len,diameter_mm:row.dia,count:row.cnt};
+}
+function poleError(row) {
+  if (!row.species || row.species.length > 64) return 'Укажите породу до 64 символов';
+  if (hasInvalidPDFText(row.species)) return PDF_TEXT_ERROR;
+  if (!positiveInt(row.len) || !(row.dia === 0 || positiveInt(row.dia))) return 'Проверьте длину и диаметр в мм';
+  if (!positiveInt(row.cnt)) return 'Введите целое количество столбов больше нуля';
+}
+function selectPoleLog(id) {
+  const available = groupLogs().get(fe('source').value)?.items || [];
+  const item = available.find(l => l.id == id) || available[0];
+  const box = $('#pole-source');
+  box.source = item;
+  box.innerHTML = item ? `<div class="saw-grid">${available.map(l =>
+    `<button class="saw-cell" data-a="polesource" data-v="${l.id}" aria-pressed="${l === item}">Ø${l.diameter_mm}<small>№${l.position_number} · ${countText(l.count)}</small></button>`).join('')}</div>
+    <p class="hint">${esc(logLabel(item))} · ${sawVolume(item.volume_m3)}</p>` : none('Брёвен на складе нет');
+  fe('logCount').value = 1;
+  for (const row of $$('[data-form-row="poleoutput"]')) setPoleSpecies(row,item);
+  calcForm();
+}
+function setPoleSpecies(row,item) {
+  if (!item) return;
+  const species = fe('species',row);
+  species.value = item.species;
+  species.readOnly = true;
+  $('.chips',species.closest('.fld')).hidden = true;
+  fe('dia',row).value = item.diameter_mm;
+}
+function poleDraft(v) {
+  const item = $('#pole-source')?.source;
+  const fail = error => ({error});
+  const poles = v.rows.map(poleData);
+  if (!poles.length) return fail('Добавьте столбы');
+  for (const row of v.rows) {
+    const error = poleError(row);
+    if (error) return fail(error);
+  }
+  let summary = 'На склад · ' + countText(sum(poles,'count'));
+  const body = {poles};
+  if (FK === 'polecut') {
+    if (!item) return fail('Выберите брёвна со склада');
+    const used = takeBoardLitres(item.count,Math.round(item.volume_m3*1000),v.logCount);
+    if (!used || v.logCount > 1000) return fail('Укажите от 1 до '+countText(Math.min(1000,item.count))+' сырья');
+    if (poles.some(p => p.diameter_mm > item.diameter_mm)) return fail('Диаметр столба превышает диаметр бревна');
+    const waste = item.length_mm * v.logCount - tot(poles,p => p.length_mm * p.count);
+    if (waste < 0 || poles.some(p => p.length_mm > item.length_mm)) return fail('Для такой нарезки не хватает длины брёвен');
+    summary += ` · Сырьё · ${countText(v.logCount)} · ${sawVolume(used/1000)} · Обрезки · ${lenM(waste)}`;
+    Object.assign(body,{log_id:item.id,log_count:v.logCount});
+  }
+  return {summary,body};
+}
+const poleForm = {
+  e:'sawing',path:'/pole-operations',after:'stock',mem:[],need:['logs'],rows:{poleoutput:'+ Ещё размер'},
+  body:v=>poleDraft(v).body,req:v=>poleDraft(v).error,sum:v=>poleDraft(v).summary,
+  pv:v=>{const d=poleDraft(v);return d.error ? `<p class="form-error">${esc(d.error)}</p>` : esc(d.summary);}
+};
 const FORMS = {
+  polecut: {...poleForm,t:'Напилить столбы',ok:'Записать нарезку',done:'Нарезка записана',f:[
+    {k:'source',l:'Партия брёвен',t:'sel',src:'poleLogs'},
+    {k:'logCount',l:'Израсходовано брёвен, шт',t:'num',v:1,s:1}]},
+  polereceipt: {...poleForm,t:'Внести столбы',ok:'Внести на склад',done:'Столбы внесены',f:[]},
   user: {
     t: 'Новый сотрудник', e: 'user', ok: 'Создать сотрудника', path: '/users', done: 'Сотрудник создан', after: 'back', need: [],
     f: [{k: 'login', l: 'Логин', t: 'acc', ph: 'ivanova', h: 'Вход по логину и паролю'}, {k: 'pass', l: 'Пароль (от 8 символов)', t: 'acc', ph: 'Придумайте и передайте сотруднику'},
@@ -2827,11 +3307,13 @@ const FORMS = {
       {k: 'delivery', l: 'Доставка, ₽', t: 'num', v: 0, s: 100, half: 1}, {k: 'extra', l: 'Дополнительно, ₽', t: 'num', v: 0, s: 100, half: 1},
       {k: 'notes', l: 'Примечание', t: 'txt'}],
     pv: orderPreview,
-    req: v => !v.con ? 'Выберите клиента' : !v.rows.length ? 'Добавьте позиции заказа' :
+    req: v => !v.con ? 'Выберите клиента' :
       v.notes.length > 1000 ? 'Примечание: до 1000 символов' : orderDraft(v).error,
     sum: v => `${D.con[v.con]} · позиций: ${v.rows.length} · ${orderSummary(orderDraft(v))}`,
     mem: ['con'],
     body: v => ({contractor_id: +v.con, notes: v.notes, delivery_price: v.delivery, extra_price: v.extra,
+      log_items: v.rows.filter(r => r.type === 'whole').map(r => ({log_id:r.log_id,count:r.cnt,price:r.price})),
+      pole_items: v.rows.filter(r => r.type === 'pole').map(r => ({...poleData(r),price:r.price})),
       items: v.rows.filter(r => r.type === 'board').map(r => ({...r.spec, count: r.cnt, price: r.price})),
       firewood_items: v.rows.filter(r => r.type === 'firewood').map(r => ({kind: r.kind, volume_m3: r.vol, price: r.price}))})
   }
@@ -2859,7 +3341,7 @@ const fe = (k, scope = document) => $(`input[data-k="${k}"],select[data-k="${k}"
 const fval = (f, x) => (f.m && MEM[f.k] != null) ? MEM[f.k] : (x ?? f.v ?? '');
 function fld(f, id = '') {
   let c;
-  if ((FK === 'receipt' || FK === 'sawing') && !id) id = FK + '-' + f.k;
+  if (['receipt','sawing','polecut'].includes(FK) && !id) id = FK + '-' + f.k;
   if (Object.hasOwn(CONTRACTOR_TYPES, f.src) && !id) id = 'form-' + f.k;
   const attr = id ? ` id="${id}"` : '';
   if (f.t === 'hidden') return `<input${attr} type="hidden" data-k="${f.k}">`;
@@ -2885,9 +3367,9 @@ function readFields(fields, scope = document, strict = false) {
     const el = fe(f.k, scope);
     if (!el) continue;
     const value = el.value.trim();
-    if (FK === 'order' && f.t === 'num') {
-      const digits = f.k === 'cnt' ? 0 : f.k === 'vol' ? 3 : 2;
-      const optional = f.k === 'delivery' || f.k === 'extra';
+    if ((FK === 'order' || FK === 'polecut' || FK === 'polereceipt') && f.t === 'num') {
+      const digits = ['cnt','th','len','wd','dia','logCount'].includes(f.k) ? 0 : f.k === 'vol' ? 3 : 2;
+      const optional = f.k === 'dia' || f.k === 'delivery' || f.k === 'extra';
       v[f.k] = optional && !value ? 0 : fixedUnits(value, digits) / 10 ** digits;
     } else v[f.k] = f.t === 'num' ? (strict ? Number(value.replace(',', '.')) : num(value)) : value;
   }
@@ -3007,6 +3489,7 @@ function addFormRow(type) {
     }
     updateLogRow(row);
   }
+  if (type === 'poleoutput') setPoleSpecies(row,$('#pole-source')?.source);
   if (type === 'receiptboard' && row.previousElementSibling) {
     for (const k of ['species','len','grade']) fe(k,row).value = fe(k,row.previousElementSibling).value;
   }
@@ -3039,18 +3522,70 @@ const countText = n => `${fmt(n,0)} шт`;
 const stockText = (n,l) => `${countText(n)} · ${sawVolume(l / 1000)}`;
 const boardHeading = b => `<span class="board-heading"><span><strong>${esc(boardSize(b))}</strong><small>${esc(b.species)} · ${isUnedged(b) ? 'Необрезная' : 'Обрезная'}</small></span>${gradeBadge(b)}</span>`;
 
+function categoryButtons(action) {
+  return `<div class="seg categories" role="group" aria-label="Категория">
+    ${[['board','Пиломатериалы'],['whole','Брёвна'],['pole','Столбы'],['firewood','Дрова']].map(([key,title]) =>
+      `<button type="button" class="${key === 'board' ? 'on' : ''}" aria-pressed="${key === 'board'}" data-a="${action}" data-v="${key}">${title}</button>`).join('')}</div>`;
+}
+function markCategory(action,type) {
+  for (const b of $$('[data-a="'+action+'"]')) {
+    b.classList.toggle('on',b.dataset.v === type);
+    b.setAttribute('aria-pressed',String(b.dataset.v === type));
+  }
+}
+function orderCategory(type) {
+  markCategory('category',type);
+  cartState().category = type;
+  $('#catalog-boards').hidden = type !== 'board';
+  const box = $('#timber-catalog');
+  box.hidden = type === 'board';
+  if (type === 'board') return;
+  if (type === 'firewood') {
+    box.innerHTML = `<button type="button" class="btn ghost" data-a="addrow" data-v="firewood">${ORDER_ROWS.firewood}</button>
+      ${Object.entries(FW_NAMES).map(([k,title]) => `<div class="dl"><span>${title}</span><b>${sawVolume(D.fw[k+'_m3'] || 0)}</b></div>`).join('')}`;
+    return;
+  }
+  box.innerHTML = `<label class="srch">${ic('search')}<input type="search" aria-label="Поиск по длине, диаметру и породе" placeholder="Длина, диаметр или порода"></label>
+    ${type === 'pole' ? '<button class="btn ghost" data-a="planpole">Добавить столбы под заказ</button>' : ''}
+    <div id="timber-list" class="timber-options"></div>`;
+  const input = $('input',box);
+  input.oninput = () => {
+    const words = input.value.toLowerCase().replace('.',',').trim().split(/\s+/);
+    const logs = type === 'whole', list = logs ? D.logs.map(x => [x.id,x]) : [...groupPoles()];
+    const cards = [];
+    for (const [key,x] of list) {
+      const title = logs ? logLabel(x) : poleLabel(x);
+      if (!words.every(w => (title+' '+x.length_mm).toLowerCase().includes(w))) continue;
+      const used = sum(cartState().rows.filter(r => r.type === type && (logs ? r.log_id === key : poleKey(poleData(r)) === key)),'cnt');
+      cards.push(`<button type="button" class="catalog-item" data-a="picktimber" data-v="${esc(key)}">
+        <b>${esc(title)}</b><span class="catalog-balance">${countText(x.count)}${logs ? ' · '+sawVolume(x.volume_m3) : ''}
+        ${used ? `<small>В заказе ${countText(used)}</small>` : ''}</span></button>`);
+    }
+    $('#timber-list').innerHTML = cards.join('') || '<p class="hint">Подходящих остатков нет</p>';
+  };
+  input.oninput();
+}
+function pickTimber(key) {
+  const type = cartState().category;
+  const item = type === 'whole' ? D.logs.find(l => l.id == key) : groupPoles().get(key);
+  if (!item) return toast('Позиции больше нет на складе','err');
+  openCartEditor(type,null,undefined,item);
+}
 function orderLayout(F) {
   return `<div id="order-builder">
     <div class="fgrid order-client">${fld(F.f[0])}</div>
     <div class="order-picker">
       <section id="catalog">
-        <div class="cart-title"><b>Пиломатериалы</b><button type="button" class="chip" data-a="addrow" data-v="firewood">${ORDER_ROWS.firewood}</button></div>
+        ${categoryButtons('category')}
+        <div id="timber-catalog" hidden></div>
+        <div id="catalog-boards">
         <label class="srch">${ic('search')}<input type="search" id="catalog-search" aria-label="Поиск по размеру и породе" placeholder="Размер или порода, например 150 30" autocomplete="off"></label>
         <div class="catalog-grades" role="group" aria-label="Сорт">${['','1','2','3'].map(g => `<button type="button" data-a="cataloggrade" data-v="${g}" aria-pressed="${!g}">${g ? g+' сорт' : 'Все'}</button>`).join('')}</div>
         <div class="catalog-filters fld"><div class="sel"><select id="catalog-species" aria-label="Порода"></select></div>
           <div class="sel"><select id="catalog-type" aria-label="Вид доски"><option value="">Все виды</option><option value="edged">Обрезная</option><option value="unedged">Необрезная</option></select></div>
         </div>
-        <div id="catalog-list"></div>
+        <button type="button" class="btn ghost" data-a="planboard">Добавить размер под заказ (нет на складе)</button>
+        <div id="catalog-list"></div></div>
       </section>
       <section id="cart-editor" hidden></section>
     </div>
@@ -3060,6 +3595,14 @@ function orderLayout(F) {
       <div class="form-row-tools"><button type="button" class="btn ghost" data-a="addrow" data-v="board">${ORDER_ROWS.board}</button></div>
       <section id="pv" class="pv"></section>
       <div class="fgrid order-options">${F.f.slice(1).map(f => fld(f)).join('')}</div>
+      <section id="direct-sale" hidden>
+        <button type="button" class="btn ghost" data-a="salenow" aria-expanded="false" aria-controls="sale-fields">Продать сразу без заказа</button>
+        <div id="sale-fields" class="timber-options" hidden>
+          <p class="hint">Товар сразу спишется со склада. Для оплаты, долга или накладной создайте заказ.</p>
+          <div class="fld"><label for="sale-truck">Номер машины</label><input id="sale-truck" maxlength="20"></div>
+          <button type="button" class="btn" data-a="salesubmit">Записать продажу</button>
+        </div>
+      </section>
     </section>
   </div>`;
 }
@@ -3102,6 +3645,10 @@ function initCart(p) {
   refreshCatalog(draft?.filters || {});
   if (draft) for (const [k,v] of Object.entries(draft.fields)) fe(k).value = v;
   calcForm();
+  if (p.log || p.pole) {
+    orderCategory(p.log ? 'whole' : 'pole');
+    return pickTimber(p.log || p.pole);
+  }
   const key = p.group || (p.board && boardGroupKey(D.boards.find(b => b.id == p.board) || {}));
   if (key) {
     const b = cartState().groups.get(key);
@@ -3132,28 +3679,50 @@ function readCart(v) {
   if (cart?.edit) {
     const {index, spec, type} = cart.edit;
     const rows = [...cart.rows];
-    rows[index] = {type, spec, pending:true, ...readFields(FORM_ROWS[type].fields, $('#cart-editor'), true)};
+    const editor = $('#cart-editor');
+    const fields = readFields(FORM_ROWS[editor.dataset.formRow].fields, editor, true);
+    if (editor.dataset.formRow === 'planboard') {
+      const {board_type, species, th, wd, len, grade, cnt, price} = fields;
+      const width = board_type === 'unedged' && !fe('wd',editor).value.trim() ? 0 : wd;
+      const plan = {board_type, species, height_mm:th, width_mm:width, length_mm:len, grade};
+      rows[index] = {type, spec:plan, board:boardGroupKey(plan), pending:true, custom:true, cnt, price};
+    } else if (type === 'whole') {
+      rows[index] = {type,log_id:cart.edit.item?.id,pending:true,...fields};
+    } else rows[index] = {type, spec, pending:true, ...fields};
     v.rows = mergeCart(rows);
   }
   return v;
 }
-function openCartEditor(type, spec, index = cartState().rows.length) {
+function openCartEditor(type, spec, index = cartState().rows.length, item) {
   const cart = cartState(), row = cart.rows[index], editor = $('#cart-editor');
   if (cart.edit) return;
   if (!row && cart.rows.filter(r => r.type === type).length >= 100) return toast('Можно добавить до 100 позиций каждого типа','err');
   const group = spec && cart.groups.get(boardGroupKey(spec));
   const other = spec ? sum(cart.rows.filter(r => r !== row && r.board === boardGroupKey(spec)), 'cnt') : 0;
   const available = Math.max(0, (group?.count || 0) - other);
-  cart.edit = {type, spec, index, available};
+  if (row && type === 'whole') item = D.logs.find(l => l.id === row.log_id);
+  cart.edit = {type, spec, index, available,item};
   $('#catalog').hidden = true;
   editor.hidden = false;
-  editor.dataset.formRow = type;
+  const custom = type === 'board' && (!spec || row?.custom);
+  editor.dataset.formRow = custom ? 'planboard' : type;
   editor.innerHTML = `<div class="cart-title"><button type="button" class="lnk" data-a="cartcancel">← К каталогу</button>
     ${row ? '<button type="button" class="lnk form-error" data-a="removerow">Удалить строку</button>' : ''}</div>
-    ${spec ? boardHeading(spec) + `<p class="hint">На складе · ${group ? stockText(group.count, availableLitres(group)) : '0 шт'}${other ? `<br>В других строках · ${countText(other)}` : ''}</p>` : '<b>Дрова</b>'}
-    <div class="fgrid">${FORM_ROWS[type].fields.map(f => fld({...f,half:false},'cart-'+f.k)).join('')}</div>
+    ${type === 'whole' ? `<b>${item ? esc(logLabel(item)) : 'Позиция распродана'}</b><p class="hint">Остаток · ${countText(item?.count || 0)} · ${sawVolume(item?.volume_m3 || 0)}</p>` :
+      type === 'pole' ? '<b>Столбы · поштучно</b>' : custom ? '<b>Размер под заказ</b>' : spec ? boardHeading(spec) + `<p class="hint">На складе · ${group ? stockText(group.count, availableLitres(group)) : '0 шт'}${other ? `<br>В других строках · ${countText(other)}` : ''}</p>` : '<b>Дрова</b>'}
+    <div class="fgrid">${FORM_ROWS[editor.dataset.formRow].fields.map(f => fld({...f,half:false},'cart-'+f.k)).join('')}</div>
     <div id="cart-preview" aria-live="polite"></div>`;
-  if (spec) {
+  if (custom) {
+    const {type, species, grade} = catalogFilters();
+    if ((spec?.board_type || type) === 'unedged') ACT.boardtype('unedged',$('[data-v="unedged"]',editor));
+    if (spec || species) fe('species',editor).value = spec?.species || species;
+    if (spec || grade) fe('grade',editor).value = spec?.grade || grade;
+    if (spec) {
+      fe('wd',editor).value = spec.width_mm || '';
+      fe('th',editor).value = spec.height_mm;
+      fe('len',editor).value = spec.length_mm;
+    }
+  } else if (spec) {
     fe('board',editor).value = boardGroupKey(spec);
     const input = fe('cnt',editor);
     input.inputMode = 'numeric';
@@ -3161,11 +3730,17 @@ function openCartEditor(type, spec, index = cartState().rows.length) {
     input.closest('.fld').insertAdjacentHTML('beforeend',`<button type="button" class="chip" data-a="cartall" ${available ? '' : 'disabled'}>Весь остаток</button>`);
     fe('price',editor).value = [...cart.rows].reverse().find(r => r.spec)?.price ?? MEM.price ?? 9000;
   }
+  if (type === 'pole' && item) {
+    fe('species',editor).value = item.species;
+    fe('len',editor).value = item.length_mm;
+    fe('dia',editor).value = item.diameter_mm || '';
+  }
   if (row) for (const f of FORM_ROWS[type].fields) fe(f.k,editor).value = row[f.k];
   $('.order-cart').inert = true;
   calcForm();
-  editor.scrollIntoView({block:'nearest'});
-  const input = fe(spec ? 'cnt' : 'vol',editor);
+  editor.scrollIntoView({block:custom ? 'start' : 'nearest'});
+  if (custom) return;
+  const input = fe(type === 'firewood' ? 'vol' : 'cnt',editor);
   input.focus({preventScroll:true});
   input.select();
 }
@@ -3178,13 +3753,14 @@ function closeCartEditor() {
   $('#catalog').hidden = false;
   $('.order-cart').inert = false;
   filterCatalog();
+  orderCategory(cartState().category || 'board');
   calcForm();
   $('#catalog').scrollIntoView({block:'nearest'});
 }
 function applyCartEdit() {
   const v = vals(), row = v.rows.find(r => r.pending);
   if (!row) return false;
-  const rows = row.spec ? v.rows.filter(r => r.board === row.board) : [row];
+  const rows = row.type === 'whole' ? v.rows.filter(r => r.log_id === row.log_id) : row.spec ? v.rows.filter(r => r.board === row.board) : [row];
   const check = orderDraft({...v, rows, delivery:0, extra:0, con:'', notes:''});
   if (check.invalid) {
     toast(check.invalid, 'err');
@@ -3198,38 +3774,77 @@ function applyCartEdit() {
 
 function shortageBlock(s) {
   const count = s.amount - s.available, manual = s.spec && isUnedged(s.spec);
+  if (s.pole) return `<section class="cart-shortage"><span>${esc(s.label)}</span>
+    <strong>На складе ${countText(s.available)} · не хватает ${countText(count)}</strong>
+    <small>Создайте заказ сейчас и соберите недостающие столбы после поступления.</small></section>`;
   if (!s.spec) return `<p class="form-error">${esc(s.label)} · Не хватает ${sawVolume(count)}</p>`;
-  const volume = s.missingLitres == null ? 'нужен замер' : (manual ? '≈ ' : '') + sawVolume(s.missingLitres / 1000);
+  const progress = Math.floor(100 * s.available / s.amount);
   return `<section class="cart-shortage">
     <span>${esc(s.label)}</span>
-    <strong>Не хватает ${countText(count)} / ${volume}</strong>
-    ${manual ? '<small>Объём уточнится после замера при поступлении.</small>' : ''}
-    <button class="btn ghost" data-a="capboard" data-v="${esc(boardGroupKey(s.spec))}" ${s.available ? '' : 'disabled'}>Использовать весь остаток (${countText(s.available)})</button>
-    <button class="btn" data-a="topupboard" data-v="${esc(boardGroupKey(s.spec))}">Внести недостающие на склад</button>
+    <strong>На складе ${fmt(s.available,0)} из ${fmt(s.amount,0)} · не хватает ${countText(count)} · готовность ${progress}%</strong>
+    <small>${manual ? 'В сумму входят только замеренные доски. ' : ''}Заказ можно создать сейчас и укомплектовать позже.</small>
+    <button class="btn ghost" data-a="capboard" data-v="${esc(boardGroupKey(s.spec))}" ${s.available ? '' : 'disabled'}>Использовать остаток (${countText(s.available)})</button>
+    <button class="btn" data-a="topupboard" data-v="${esc(boardGroupKey(s.spec))}">Внести на склад</button>
   </section>`;
+}
+function canSellNow(v,draft) {
+  return canOrd() && !v.notes && !draft.error && !draft.stock.some(s=>s.short) &&
+    v.rows.length > 0 && !v.rows.some(r=>r.type === 'firewood');
+}
+async function sellNow(_,button) {
+  const form = $('#order-builder'), epoch = orgEpoch;
+  if (!form || form.inert || form.cart.edit || button.disabled) return;
+  const v = vals(), draft = orderDraft(v), truck_number = $('#sale-truck').value.trim();
+  if (!canSellNow(v,draft)) return toast('Проверьте состав и наличие товара','err');
+  if (!v.con) return toast('Выберите клиента','err');
+  if (!truck_number || truck_number.length > 20 || hasInvalidPDFText(truck_number)) return toast('Укажите номер машины до 20 символов','err');
+  const {contractor_id,delivery_price,extra_price,items,log_items,pole_items} = FORMS.order.body(v);
+  const body = {contractor_id,truck_number,delivery_price,extra_price,items,log_items,pole_items,expected_total:draft.total};
+  if (!await ask('order','Продать без заказа?',`${D.con[v.con]} · ${truck_number} · ${moneyText(draft.total)}. Товар спишется сразу.`,'Продать')) return;
+  if (!form.isConnected || epoch !== orgEpoch || FK !== 'order') return;
+  form.inert = true;
+  $('#ok').disabled = true;
+  try {
+    await api('/sales',{method:'POST',body:JSON.stringify(body)});
+    if (!form.isConnected) return;
+    notify('success');
+    toast('Продажа записана');
+    S.jt = 'sales'; S.jq = '';
+    go('journal');
+  } catch(e) {
+    if (!form.isConnected || e === staleRequest) return;
+    reportError(e);
+    if (e.status === 409 && await loadStock() && form.isConnected) {
+      refreshCatalog();
+      orderCategory(form.cart.category || 'board');
+      calcForm();
+    }
+  } finally {
+    form.inert = false;
+    if (form.isConnected) $('#ok').disabled = false;
+  }
 }
 function orderPreview(v) {
   const cart = cartState();
   if (!cart) return '';
   const draft = orderDraft(v), short = draft.stock.filter(s => s.short);
-  const approx = short.some(s => s.spec && isUnedged(s.spec)) ? '≈ ' : '';
-  const unknown = short.some(s => s.spec && s.missingLitres == null);
+  $('#direct-sale').hidden = !!cart.edit || !canSellNow(v,draft);
+  const partial = short.some(s => s.spec && isUnedged(s.spec));
   $('#order-totals').innerHTML = `<span>Всего шт<b>${fmt(draft.count,0)}</b></span>
-    <span>Объём<b>${unknown ? '—' : approx+sawVolume(draft.volume)}</b></span><span>Итого<b>${unknown ? '—' : approx+moneyText(draft.total)}</b></span>`;
-  $('#ok').textContent = cart.edit ? (cart.rows[cart.edit.index] ? 'Сохранить позицию' : 'Добавить в заказ') : FORMS.order.ok;
+    <span>Объём<b>${v.rows.length && v.rows.every(r=>r.type === 'pole') ? '—' : sawVolume(draft.volume)}</b></span><span>${partial ? 'Предварительно' : 'Итого'}<b>${moneyText(draft.total)}</b></span>`;
+  $('#ok').textContent = cart.edit ? (cart.rows[cart.edit.index] ? 'Сохранить позицию' : 'Добавить в заказ') : short.some(s => s.spec || s.pole) ? 'Создать заказ как есть' : FORMS.order.ok;
   if (cart.edit) {
     const row = v.rows.find(r => r.pending), line = draft.lines.get(row);
-    const stock = draft.stock.find(s => row.spec ? s.spec && boardGroupKey(s.spec) === row.board : s.label === FW_NAMES[row.kind]);
-    const manual = stock?.short && row.spec && isUnedged(row.spec);
-    const label = manual ? '≈ ' : '';
+    const stock = draft.stock.find(s => row.type === 'pole' ? s.key === poleKey(poleData(row)) :
+      row.type === 'whole' ? s.key === 'log:'+row.log_id : row.spec ? s.spec && boardGroupKey(s.spec) === row.board : s.label === FW_NAMES[row.kind]);
     let left = '';
     if (stock && !stock.short && line) {
       const n = stock.available - stock.amount;
-      left = row.spec ? stockText(n,isUnedged(row.spec) ? stock.litres-stock.used : edgedLitres(row.spec,n)) : sawVolume(n);
+      left = stock.key ? countText(n) : row.spec ? stockText(n,isUnedged(row.spec) ? stock.litres-stock.used : edgedLitres(row.spec,n)) : sawVolume(n);
     }
     const merged = row.spec && row.cnt > +fe('cnt',$('#cart-editor')).value;
     $('#cart-preview').innerHTML = `${merged ? `<p class="hint">С учётом уже добавленных · ${countText(row.cnt)}</p>` : ''}
-      ${line ? `<div class="cart-value"><span>${label}${sawVolume(line.litres/1000)}</span><b>${label}${moneyText(line.amount)}</b></div>` : ''}
+      ${line ? `<div class="cart-value"><span>${row.type === 'pole' ? countText(row.cnt) : sawVolume(line.litres/1000)}</span><b>${moneyText(line.amount)}</b></div>` : ''}
       ${left ? `<p class="hint">Останется · ${left}</p>` : ''}
       ${stock?.short ? shortageBlock(stock) : (!line && draft.error ? `<p class="form-error">${esc(draft.error)}</p>` : '')}`;
     return '';
@@ -3237,12 +3852,12 @@ function orderPreview(v) {
   $('#cart-count').textContent = v.rows.length + ' ' + pl(v.rows.length,['позиция','позиции','позиций']);
   $('#form-rows').innerHTML = v.rows.map((r,i) => {
     const line = draft.lines.get(r);
-    const estimate = r.spec && isUnedged(r.spec) && short.some(s => s.spec && boardGroupKey(s.spec) === r.board);
     return `<button class="cart-line" data-a="cartedit" data-v="${i}">
-      ${r.spec ? boardHeading(r.spec) : `<strong>Дрова · ${esc(FW_NAMES[r.kind])}</strong>`}
-      <span class="cart-price">${r.spec ? countText(r.cnt) + ' · ' : ''}${line ? (estimate ? '≈ ' : '') + sawVolume(line.litres/1000) : '—'} × ${moneyText(r.price)}/м³
-        <b>= ${estimate ? '≈ ' : ''}${moneyText(line?.amount)}</b></span></button>`;
-  }).join('') || '<p class="hint">Выберите доску в каталоге или добавьте дрова.</p>';
+      ${r.type === 'whole' ? `<strong>${esc(D.logs.some(l => l.id === r.log_id) ? logLabel(D.logs.find(l => l.id === r.log_id)) : 'Брёвна закончились')}</strong>` :
+        r.type === 'pole' ? `<strong>${esc(poleLabel(poleData(r)))}</strong>` : r.spec ? boardHeading(r.spec) : `<strong>Дрова · ${esc(FW_NAMES[r.kind])}</strong>`}
+      <span class="cart-price">${r.spec || r.type === 'whole' ? countText(r.cnt) + ' · ' : ''}${r.type === 'pole' ? countText(r.cnt) : line ? sawVolume(line.litres/1000) : '—'} × ${moneyText(r.price)}/${r.type === 'pole' ? 'шт' : 'м³'}
+        <b>= ${moneyText(line?.amount)}</b></span></button>`;
+  }).join('') || '<p class="hint">Можно создать пустой заказ и добавить товары позже.</p>';
   return short.length ? '<b>Нехватка на складе</b>' + short.map(shortageBlock).join('') :
     draft.error ? `<p class="form-error">${esc(draft.error)}</p>` : '';
 }
@@ -3325,6 +3940,9 @@ async function vForm(kind, p = {}) {
         select.prepend(new Option('Выберите партию сырья', ''));
         select.value = '';
       }
+    } else if (kind === 'polecut') {
+      const item = D.logs.find(l => l.id == p.source);
+      fillSelect(f,target,item && logGroupKey(item));
     } else fillSelect(f, target, p[f.k] ?? (f.m ? MEM[f.k] : null));
   });
   $$('[data-a="quickcon"]', fields).forEach(button => button.disabled = false);
@@ -3341,6 +3959,10 @@ async function vForm(kind, p = {}) {
       if(kind==='fwsettings'){fe('split').value=settings.split;fe('round').value=settings.round;}
       else {FORMS.fwproc.pv=v=>`<div class="pvr"><span>Списание сырья</span><b>${fmt(v.vol*settings[v.kind],4)} м³</b></div><p class="hint">Коэффициент: ${settings[v.kind]}. При сохранении применяется актуальный коэффициент из настроек.</p>`;if(!$('#pv'))target.insertAdjacentHTML('beforeend','<section class="pv" id="pv"></section>');}
     }catch(e){ if (e === staleRequest) return;toast(e.message,'err');$('#ok').disabled=true;return;}
+  }
+  if (kind === 'polecut') {
+    fe('source').closest('.fld').insertAdjacentHTML('afterend','<section id="pole-source" class="fld"></section>');
+    selectPoleLog(p.source);
   }
   if (kind === 'sawing') {
     const raw = fe('lvol', target).closest('.fld');
@@ -3449,7 +4071,7 @@ async function submitForm(next = false) {
   if (!next && !await ask(F.e, F.t, F.sum(v), 'Сохранить')) return;
   if (epoch !== orgEpoch || kind !== FK || !form.isConnected) return;
   b.disabled = true; b.classList.add('busy');
-  const locked = stock || kind === 'order' || kind === 'receipt' ? [...form.parentElement.children] : [];
+  const locked = stock || kind === 'polecut' || kind === 'polereceipt' || kind === 'order' || kind === 'receipt' ? [...form.parentElement.children] : [];
   locked.forEach(el => { el.inert = true; });
   try {
     await api(F.path, {method: 'POST', body: JSON.stringify(sawingBody ?? F.body(v))});
@@ -3458,6 +4080,7 @@ async function submitForm(next = false) {
     const firstBoard = kind === 'order' && v.rows.find(r => r.type === 'board');
     if (firstBoard) mem('price', firstBoard.price);
     if (kind === 'arrival' || kind === 'receipt') mem('species', v.rows[0].species);
+    if (kind === 'polecut' || kind === 'polereceipt') Object.assign(S, {wt:'poles', wq:'', wsp:''});
     if (kind === 'receipt') Object.assign(S, {wt:'boards', wq:'', wsp:''});
     notify('success'); toast(F.done);
     if (kind === 'receipt' && resumeOrder(true)) return;
@@ -3468,6 +4091,7 @@ async function submitForm(next = false) {
     notify('error'); toast(er.message, 'err');
     if (kind === 'order' && er.status === 409 && await loadStock() && form.isConnected) {
       refreshCatalog();
+      orderCategory(cartState().category || 'board');
       calcForm();
     }
   } finally {
@@ -3483,10 +4107,11 @@ const ADMIN_DELETE = {
   arrival: ['/arrivals', 'Брёвна из этого прихода будут сняты со склада, если они ещё не израсходованы.'],
   fwarr: ['/firewood/arrivals', 'Объём прихода будет вычтен из остатка сырья.'],
   sawing: ['/sawing', 'Брёвна вернутся на склад, а выпущенные доски будут списаны. Отменить распил можно, если доски не корректировали и их нет в заказах и продажах.'],
-  sale: ['/sales', 'Проданные доски вернутся на склад.'],
-  staff: ['/users', 'Сотрудник потеряет доступ к приложению. Его операции останутся в журнале.']
+  sale: ['/sales', 'Проданные товары вернутся на склад.'],
+  poles: ['/pole-operations', 'Столбы будут сняты с остатка, использованные брёвна вернутся на склад. Отмена доступна до продажи и корректировок.'],
+  staff: ['/users', 'Он потеряет доступ к лесопилке. Все ранее созданные операции сохранятся.']
 };
-const deleteButton = (kind, id, label = 'Удалить запись') => canSuper() ?
+const deleteButton = (kind, id, label = 'Удалить запись') => (kind === 'staff' ? canDeleteStaff(D.staff.find(u => u.id == id)) : canSuper()) ?
   `<button class="btn ghost admin-delete" data-a="opdelete" data-v="${kind}:${esc(id)}">${label}</button>` : '';
 function stockEditor(key, title, item, fields) {
   sheet(`<h3>${esc(title)}</h3><form id="stockedit">
@@ -3544,21 +4169,32 @@ const ACT = {
       } else await loadConfig({open: 'home'});
     } finally { button.disabled = false; }
   },
-  homekpi: v => { if(['boards','logs','firewood'].includes(v)){S.wt=v;S.wq='';S.wsp='';go('stock');}else{if(v==='orders'){S.of='open';S.oq='';}go(v);} },
+  homekpi: v => { if(['boards','logs','poles','firewood'].includes(v)){S.wt=v;S.wq='';S.wsp='';go('stock');}else{if(v==='orders'){S.of='open';S.oq='';}go(v);} },
   go: v => go(v), lite: () => { setLite(!isLite()); vProfile(); }, back, yes: () => settle(true), no: () => settle(false), ok: submitForm, retry: tgAuth, retryform: () => vForm(FK, formParams),
   login: (_, button, event) => { event.preventDefault(); return login(); },
   logout: () => { clearRolePreview(); localStorage.removeItem('jwt_token'); resetOrgState(0); S.orgs = []; S.isSuperAdmin = false; orgGate('login', ''); vLogin(); },
   new: v => { closeSheet(); go(v); },
-  order: v => {
-    const o = D.orders.find(x => x.id == v); if (!o) return;
-    const positions = (o.items?.length || 0) + (o.firewood_items?.length || 0);
+  order: async (v, trigger) => {
+    let o = D.orders.find(x => x.id == v);
+    if (!o) return;
+    // Между загрузкой списка и открытием карточки возможна другая продажа.
+    // После сохранения комплектации уже есть свежий ответ сервера.
+    if (trigger && isOpen(o)) {
+      sheet('<div id="order-loading">' + sk(3) + '</div>');
+      const marker = $('#order-loading');
+      o = await safe('/orders/' + v);
+      if (!marker.isConnected) return;
+      if (!o) return closeSheet();
+      updatePackedOrder(o);
+    }
+    const positions = (o.items?.length || 0) + (o.firewood_items?.length || 0) + (o.log_items?.length || 0) + (o.pole_items?.length || 0);
     sheet(`<h3>Заказ №${esc(onum(o))}</h3>
       <div class="dl"><span class="mut">Клиент</span><b>${esc(D.con[o.contractor_id] || 'Клиент не указан')}</b></div>
-      <div class="dl"><span class="mut">Статус</span>${stl(o.status, 1)}</div><div class="order-content">${orderContents({...o,firewood_items:[]}).map(x=>`<span>${esc(x)}</span>`).join('')}</div>
+      <div class="dl"><span class="mut">Статус</span>${stl(o.status, 1)}</div>${orderReadiness(o)}<div class="order-content">${orderContents({...o,firewood_items:[]}).map(x=>`<span>${esc(x)}</span>`).join('')}</div>
 ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}</span><b>${fmt(p.volume_m3,3)} м³ × ${fmt(p.price,2)} ₽</b></div>`).join('')}
-      ${osum(o) > 0 ? `<div class="dl"><span class="mut">Сумма</span><b>${fmt(osum(o), 2)} ₽</b></div><div class="dl"><span class="mut">Оплата</span><b>${esc(payTxt(o) || '—')}</b></div>` : ''}${positions ? `<div class="dl"><span class="mut">Позиций</span><b>${positions}</b></div>` : ''}
+      ${osum(o) > 0 || oPaid(o) > 0 ? `<div class="dl"><span class="mut">Сумма</span><b>${fmt(osum(o), 2)} ₽</b></div><div class="dl"><span class="mut">Оплата</span><b>${esc(payTxt(o) || '—')}</b></div>` : ''}${positions ? `<div class="dl"><span class="mut">Позиций</span><b>${positions}</b></div>` : ''}
       <div class="dl"><span class="mut">Создан</span><b>${esc(odate(o, {day: 'numeric', month: 'long', year: 'numeric'}) || '—')}</b></div>
-      <div class="stackb">${canOrd() && isOpen(o) ? `<button class="btn" data-a="done" data-v="${esc(o.id)}">Завершить заказ</button>` : ''}${orderStatusButtons(o,true)}${canOrd() && o.status !== 'canceled' && osum(o) > 0 ? `<button class="btn ghost" data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}${o.status !== 'canceled' ? `<button class="btn ghost" data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>` : ''}${deleteButton('order',o.id)}</div>`);
+      <div class="stackb">${orderStatusButtons(o,true)}${canOrd() && isOpen(o) ? `<button class="btn ghost" data-a="done" data-v="${esc(o.id)}" data-updated-at="${esc(o.updated_at)}">Завершить заказ</button>` : ''}${canOrd() && o.status !== 'canceled' && (osum(o) > 0 || oPaid(o) > 0) ? `<button class="btn ghost" data-a="pay" data-v="${esc(o.id)}">Оплата</button>` : ''}${o.status !== 'canceled' ? `<button class="btn ghost" data-a="pdf" data-v="${esc(o.id)}">Накладная PDF</button>` : ''}${deleteButton('order',o.id)}</div>`);
   },
   jtoggle: (_, toggle) => {
     const expanded = toggle.getAttribute('aria-expanded') !== 'true';
@@ -3576,10 +4212,11 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   },
   opdelete: async key => {
     const [kind, id] = key.split(':'), action = ADMIN_DELETE[kind], view = S.cur;
-    if (!canSuper() || !action || (kind === 'staff' && id == uid())) return;
+    const u = kind === 'staff' && D.staff.find(x => x.id == id);
+    if (!action || (kind === 'staff' ? !canDeleteStaff(u) : !canSuper())) return;
     if (kind !== 'staff' && kind !== 'order' && !journalLinks.has(key)) return;
     const [path, description] = action;
-    if (!await ask('ok', kind === 'staff' ? 'Удалить сотрудника?' : (kind === 'order' ? 'Удалить заказ №' + orderNumberFor(id) : 'Удалить запись «' + journalLinks.get(key).title + '»') + '?', description, 'Удалить')) return;
+    if (!await ask('ok', kind === 'staff' ? `Удалить сотрудника ${staffBaseName(u)}?` : (kind === 'order' ? 'Удалить заказ №' + orderNumberFor(id) : 'Удалить запись «' + journalLinks.get(key).title + '»') + '?', description, 'Удалить')) return;
     try {
       await api(`${path}/${id}`, {method:'DELETE'});
       notify('success'); toast(kind === 'staff' ? 'Сотрудник удалён' : 'Запись удалена');
@@ -3621,10 +4258,10 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
     sheet(`<h3>Оплата · заказ №${esc(onum(d))}</h3><p class="mut">${esc(D.con[d.contractor_id] || 'Клиент не указан')}</p>
       <div class="dl"><span class="mut">Сумма заказа</span><b>${fmt(d.total_price, 2)} ₽</b></div>
       <div class="dl"><span class="mut">Оплачено</span><b>${fmt(d.paid_amount, 2)} ₽</b></div>
-      <div class="dl"><span class="mut">Остаток</span><b>${fmt(due, 2)} ₽</b></div>
+      <div class="dl"><span class="mut">${overpaid(d) ? 'Переплата' : 'Остаток'}</span><b>${moneyText(overpaid(d) || due)}</b></div>
       ${due > 0 && d.status !== 'canceled' ? `<div class="fld" style="margin-top:16px"><label for="pa">Принять оплату, ₽</label><input id="pa" inputmode="decimal" value="${due}" autocomplete="off"></div>
         <div class="fld"><label for="pn">Заметка (необязательно)</label><input id="pn" maxlength="200" placeholder="наличные, перевод…" autocomplete="off"></div>
-        <button class="btn" data-a="payok" data-v="${esc(v)}">Записать оплату</button>` : `<p class="mut" style="margin-top:16px">${d.status === 'canceled' ? 'Заказ отменён.' : 'Заказ оплачен полностью.'}</p>`}
+        <button class="btn" data-a="payok" data-v="${esc(v)}">Записать оплату</button>` : `<p class="mut" style="margin-top:16px">${d.status === 'canceled' ? 'Заказ отменён.' : overpaid(d) ? 'Оплачено больше текущей суммы. Сверьте расчёты с клиентом.' : 'Заказ оплачен полностью.'}</p>`}
       ${hist ? `<h2 class="grp" style="margin-top:24px"><span>История оплат</span></h2>${hist}${mgr ? '<p class="mut sm" style="margin-top:8px">Чтобы убрать ошибочную оплату, нажмите на неё.</p>' : ''}` : ''}`);
   },
   payok: async (v, el) => {
@@ -3692,8 +4329,8 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
     const self = u.id == uid(), protectedAccount = u.is_super_admin && !canSuper();
     const roles = self || protectedAccount ? [] : canSuper() ? STAFF_ROLES : u.role === 'manager' ? [] : ['master','worker'];
     const btns = roles.filter(r => r !== u.role).map(r => `<button class="btn" data-a="srole" data-v="${u.id}:${r}">${r === 'pending' ? 'Заблокировать доступ' : 'Назначить: ' + esc(ROLE[r])}</button>`).join('') +
-      (u.kind === 'password' && canSuper() ? `<button class="btn ghost" data-a="spw" data-v="${u.id}">Сменить пароль</button>` : '') +
-      (self ? '' : deleteButton('staff', u.id, 'Удалить сотрудника'));
+      (canSetStaffPassword(u) ? `<button class="btn ghost" data-a="spw" data-v="${u.id}">Сменить пароль</button>` : '') +
+      deleteButton('staff', u.id, 'Удалить сотрудника');
     sheet(`<h3>${esc(staffName(u))}</h3>
       <div class="dl"><span class="mut">Вход</span><b>${u.kind === 'telegram' ? 'Через Telegram' : 'Логин и пароль'}</b></div>
       ${u.kind === 'telegram' ? `<div class="dl"><span class="mut">Telegram</span><b>${esc(u.tg_username ? '@' + u.tg_username : 'ник не задан')} · ID ${esc(tgId(u))}</b></div>` : ''}
@@ -3712,12 +4349,13 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
     finally { button.disabled = false; }
   },
   spw: v => {
-    const u = D.staff.find(x => x.id == v); if (!u) return;
+    const u = D.staff.find(x => x.id == v); if (!canSetStaffPassword(u)) return;
     sheet(`<h3>Новый пароль</h3><p class="mut">${esc(staffName(u))}</p>
-      <div class="fld" style="margin-top:16px"><label for="np">Пароль (от 8 символов)</label><input id="np" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Придумайте и передайте сотруднику"></div>
+      <div class="fld" style="margin-top:16px"><label for="np">Пароль (от 8 символов)</label><input id="np" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Придумайте и передайте сотруднику"></div>
       <button class="btn" data-a="spwok" data-v="${u.id}">Сохранить пароль</button>`);
   },
   spwok: async (v, el) => {
+    if (!canSetStaffPassword(D.staff.find(x => x.id == v))) return;
     const p = $('#np').value, n = pwBytes(p);
     if (n < 8 || n > 72) { notify('error'); toast('Пароль: от 8 до 72 символов', 'err'); return; }
     el.disabled = true;
@@ -3726,7 +4364,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   },
   jt: v => { S.jt = v; return vJournal(); },
   jmore: () => journalState && loadJournalPage(journalState),
-  wt: v => { S.wt = v; S.wsp = ''; vStock(false); },
+  wt: v => { S.wt = v; S.wsp = S.wq = ''; return vStock(false); },
   sp: v => { S.wsp = v; vStock(false); },
   donefilter: v => {S.donefilter=v;orderList();},
   of: v => { S.of = v; vOrders(false); },
@@ -3740,6 +4378,37 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
       ${canOrd() ? `<button class="btn rip log-group-action" data-a="mk" data-v="order:group:${esc(key)}">Создать заказ на эту позицию</button>` : ''}
       <details class="board-batches"><summary>Партии на складе · ${group.batches.length}</summary>
       ${group.batches.map(x=>li('Позиция №'+esc(x.position_number),esc([lenM(x.length_mm),sdate(x.created_at)].filter(Boolean).join(' · ')),fmt(x.volume_m3,3)+' м³',countText(x.count),{a:'item',d:'boards:'+x.id})).join('')}</details>`);
+  },
+  poleinfo: key => {
+    const p = groupPoles().get(key);
+    if (!p) return;
+    sheet(`<h3>${esc(poleLabel(p))}</h3>
+      <div class="dl"><span>На складе</span><b>${countText(p.count)}</b></div>
+      ${p.batches.map(b => `<div class="dl"><span>Операция №${b.operation_id} · ${countText(b.count)}</span>
+        ${S.role === 'manager' ? `<button class="lnk" data-a="poleadjust" data-v="${b.id}">Исправить</button>` : ''}</div>`).join('')}
+      ${canOrd() ? `<div class="stackb"><button class="btn" data-a="mk" data-v="order:pole:${esc(key)}">Создать заказ</button></div>` : ''}`);
+  },
+  poleadjust: id => {
+    const p = D.poles.find(p => p.id == id);
+    if (!p || S.role !== 'manager') return;
+    sheet(`<h3>${esc(poleLabel(p))}</h3><p class="hint">Операция №${p.operation_id} · ${countText(p.count)}</p>
+      <div class="fld"><label for="pole-count">Новый остаток, шт</label><input id="pole-count" inputmode="numeric" value="${p.count}"></div>
+      <div class="fld"><label for="pole-reason">Причина</label><input id="pole-reason" maxlength="300"></div>
+      <button class="btn" data-a="savepoleadjust" data-v="${p.id}">Сохранить корректировку</button>`);
+  },
+  savepoleadjust: async (id,button) => {
+    const p = D.poles.find(p => p.id == id);
+    if (!p || button.disabled || S.role !== 'manager') return;
+    const count = fixedUnits($('#pole-count').value,0), reason = $('#pole-reason').value.trim();
+    if (!(count === 0 || positiveInt(count)) || count === p.count || !reason) return toast('Укажите новый остаток и причину','err');
+    button.disabled = true;
+    try {
+      await api('/poles/'+id+'/adjust',{method:'POST',body:JSON.stringify({count,expected_count:p.count,reason})});
+      if (!button.isConnected) return;
+      closeSheet();
+      toast('Остаток исправлен');
+      await vStock();
+    } finally { button.disabled = false; }
   },
   loggroup: key => {
     const group = groupLogs().get(key);
@@ -3773,7 +4442,9 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
       <div class="dl"><span class="hint">Объём</span><b>${fmt(x.volume_m3, 3)} м³</b></div>
       ${t === 'boards' && canOrd() ? `<button class="btn rip" style="margin-top:14px" data-a="mk" data-v="order:board:${x.id}">Создать заказ на эту позицию</button>` : ''}
       ${t === 'boards' && canSuper() ? `<button class="btn ghost" style="margin-top:10px" data-a="boardedit" data-v="${x.id}">Редактировать позицию</button>` : ''}
-      ${t === 'logs' ? `<button class="btn rip" style="margin-top:14px" data-a="mk" data-v="sawing:log:${x.id}">Записать распиловку из этой партии</button>` : ''}
+      ${t === 'logs' ? `<div class="stackb">${canOrd() ? `<button class="btn" data-a="mk" data-v="order:log:${x.id}">Продать / в заказ</button>` : ''}
+        <button class="btn ghost" data-a="mk" data-v="polecut:source:${x.id}">Напилить столбы</button></div>
+        <button class="btn ghost" style="margin-top:14px" data-a="mk" data-v="sawing:log:${x.id}">Записать распиловку из этой партии</button>` : ''}
       ${S.role === 'manager' ? `<button class="btn ghost" style="margin-top:10px" data-a="adj" data-v="${t}:${x.id}">Списать или исправить остаток</button>` : ''}`);
   },
   refreshstock: () => show('stock'),
@@ -3831,7 +4502,30 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   mk: v => { const [f, k, ...id] = v.split(':'); closeSheet(); go(f, {[k]: id.length ? id.join(':') : undefined}); },
   done: (v, el) => ask('ok', 'Завершить заказ №' + orderNumberFor(v), 'Товары будут списаны со склада и проведены как продажа.', 'Завершить').then(ok => ok && doComplete(v, el)),
   pdf: v => pdfSheet(v), pdfsend: (v, el) => pdfDo('send', v, el), pdfdl: (v, el) => pdfDo('dl', v, el), pdfview: (v, el) => pdfDo('view', v, el),
+  salenow: (_,button) => {
+    const box = $('#sale-fields');
+    box.hidden = !box.hidden;
+    button.setAttribute('aria-expanded',String(!box.hidden));
+    if (!box.hidden) {
+      box.scrollIntoView({block:'nearest'});
+      $('#sale-truck').focus();
+    }
+  },
+  salesubmit: sellNow,
+  category: orderCategory,
+  picktimber: pickTimber,
+  planpole: () => openCartEditor('pole'),
   cataloggrade: grade => { cartState().grade = grade; filterCatalog(); },
+  packcategory: packCategory,
+  packlength: value => { $('#pack-len').value = value; packingPreview($('#packing')); },
+  packorder: openPacking,
+  savepack: savePacking,
+  clearpack: () => {
+    const form = $('#packing');
+    for (const input of $$('#pack-count,[data-batch]',form)) input.value = 0;
+    packingPreview(form);
+  },
+  planboard: () => openCartEditor('board'),
   pickboard: key => openCartEditor('board', boardSpec(cartState().groups.get(key))),
   cartedit: index => { const r = cartState().rows[index]; openCartEditor(r.type, r.spec, +index); },
   cartcancel: closeCartEditor,
@@ -3842,6 +4536,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
   addrow: type => {
     if (FK === 'order') {
       if (type === 'firewood') return openCartEditor(type);
+      orderCategory('board');
       $('#catalog').scrollIntoView({block:'start'});
       $('#catalog-search').focus({preventScroll:true});
       return;
@@ -3850,6 +4545,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
     row?.querySelector('input:not([type="hidden"]),select')?.focus();
     calcForm();
   },
+  polesource: selectPoleLog,
   sawmode: mode => {
     if ($('#sawing-stock').dataset.mode === mode) return;
     syncLog({}, mode);
@@ -3897,6 +4593,7 @@ ${(o.firewood_items||[]).map(p=>`<div class="dl"><span>${esc(FW_NAMES[p.kind])}<
     $('[data-a="size"]', row).closest('.fld').hidden = manual;
     $('label', width.closest('.fld')).textContent = manual ? 'Ширина, мм (необязательно)' : 'Ширина, мм';
     width.value = manual ? '' : '150';
+    if (row.dataset.formRow === 'planboard') return calcForm();
     volume.readOnly = !manual;
     volume.inputMode = 'decimal';
     volume.value = '';
@@ -4009,6 +4706,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (FK === 'polecut' && t.dataset.k === 'source') return selectPoleLog();
   if (t.id === 'catalog-species' || t.id === 'catalog-type') return filterCatalog();
   if (t.tagName === 'SELECT' && t.dataset.k && FK) { if (FK === 'sawing' && t.dataset.k === 'log') syncLog(); rowFormChanged(t); }
 });

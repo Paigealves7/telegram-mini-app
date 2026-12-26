@@ -16,17 +16,12 @@ import (
 )
 
 type occupiedLogin struct {
-	created, added bool
+	orgID, actorID int64
 }
 
-func (s *occupiedLogin) CreateUser(context.Context, string, string, domain.Role) (*domain.User, error) {
-	s.created = true
+func (s *occupiedLogin) CreateStaffWebUser(_ context.Context, orgID, actorID int64, _, _ string, _ domain.Role) (*domain.User, error) {
+	s.orgID, s.actorID = orgID, actorID
 	return nil, fmt.Errorf("создание пользователя: %w", &pgconn.PgError{Code: "23505"})
-}
-
-func (s *occupiedLogin) AddOrganizationMember(context.Context, int64, int64, domain.Role) error {
-	s.added = true
-	return nil
 }
 
 func TestRegisterOccupiedLoginDoesNotGrantMembership(t *testing.T) {
@@ -43,8 +38,8 @@ func TestRegisterOccupiedLoginDoesNotGrantMembership(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
-	if !store.created || store.added || rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "код приглашения") {
-		t.Fatalf("создание=%t, добавление=%t, статус=%d, ответ=%q", store.created, store.added, rec.Code, rec.Body.String())
+	if store.orgID != 2 || store.actorID != 7 || rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "код приглашения") {
+		t.Fatalf("организация=%d, инициатор=%d, статус=%d, ответ=%q", store.orgID, store.actorID, rec.Code, rec.Body.String())
 	}
 }
 

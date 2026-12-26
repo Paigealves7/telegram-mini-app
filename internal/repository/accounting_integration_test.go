@@ -1,12 +1,54 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"telegram-mini-app/internal/domain"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type paymentReadTracer struct{ beforeHistory func() }
+
+func (tr paymentReadTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, q pgx.TraceQueryStartData) context.Context {
+	if strings.Contains(q.SQL, "FROM order_payments WHERE") {
+		tr.beforeHistory()
+	}
+	return ctx
+}
+func (paymentReadTracer) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func TestPaymentSnapshot(t *testing.T) {
+	ctx, r, check, exec := stockTestDB(t)
+	exec("INSERT INTO contractors(organization_id,name) VALUES(1,'Клиент')")
+	order := catalogOrder()
+	order.DeliveryPrice = 100
+	o, err := r.CreateOrder(ctx, 1, order, nil)
+	check(err)
+	cfg := r.db.Config()
+	cfg.ConnConfig.Tracer = paymentReadTracer{func() {
+		// Вторая сессия меняет сумму и вносит оплату между двумя SELECT.
+		_, err := r.db.Exec(ctx, `WITH changed AS (UPDATE orders SET delivery_price=200 WHERE id=$1 RETURNING id)
+			INSERT INTO order_payments(organization_id,order_id,amount,created_by) SELECT 1,id,150,1 FROM changed`, o.ID)
+		check(err)
+	}}
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
+	check(err)
+	defer db.Close()
+	before, err := NewRepository(db).GetOrderPayments(ctx, 1, o.ID)
+	check(err)
+	after, err := r.GetOrderPayments(ctx, 1, o.ID)
+	check(err)
+	if before.TotalPrice != 100 || before.PaidAmount != 0 || len(before.Payments) != 0 ||
+		after.TotalPrice != 200 || after.PaidAmount != 150 || len(after.Payments) != 1 {
+		t.Fatalf("снимки оплат: %+v, %+v", before, after)
+	}
+}
 
 func TestOrderAccounting(t *testing.T) {
 	ctx, r, check, _ := stockTestDB(t)

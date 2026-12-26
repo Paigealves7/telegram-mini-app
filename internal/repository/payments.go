@@ -11,12 +11,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Сумма заказа = сумма позиций (цена за м³ × объём, по копейкам) + доставка + допы. Совпадает с продажей и накладной.
+// Сумма заказа = сумма позиций (столбы поштучно, остальное за м³, по копейкам) + доставка + допы. Совпадает с продажей и накладной.
 // Запросы используют алиас таблицы заказов o.
 const (
 	// NUMERIC округляет каждую строку до копеек, половины от нуля, как domain.LineCents.
 	orderTotalExpr = `(COALESCE((SELECT SUM(ROUND(ob.price * ob.volume_m3, 2)) FROM order_boards ob WHERE ob.order_id = o.id AND ob.organization_id = o.organization_id), 0)
 		+ COALESCE((SELECT SUM(ROUND(f.price * f.volume_m3, 2)) FROM order_firewood f WHERE f.order_id = o.id AND f.organization_id = o.organization_id), 0)
+		+ COALESCE((SELECT SUM(l.amount) FROM order_logs l WHERE l.organization_id=o.organization_id AND l.order_id=o.id),0)
+		+ COALESCE((SELECT SUM(p.amount) FROM order_poles p WHERE p.organization_id=o.organization_id AND p.order_id=o.id),0)
 		+ COALESCE(o.delivery_price, 0) + COALESCE(o.extra_price, 0))`
 	orderPaidExpr = `COALESCE((SELECT SUM(p.amount) FROM order_payments p WHERE p.order_id = o.id AND p.organization_id = o.organization_id), 0)`
 )
@@ -87,7 +89,12 @@ func addPaymentTx(ctx context.Context, tx pgx.Tx, orgID, orderID int64, amount f
 // GetOrderPayments возвращает итоги по заказу и историю оплат.
 func (r *Repository) GetOrderPayments(ctx context.Context, orgID int64, orderID int64) (*domain.OrderPayments, error) {
 	res := domain.OrderPayments{OrderID: orderID, Payments: []domain.Payment{}}
-	err := r.db.QueryRow(ctx, `SELECT o.order_number, o.contractor_id, o.status, `+orderTotalExpr+` FROM orders o WHERE o.organization_id = $1 AND o.id = $2`, orgID, orderID).
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	err = tx.QueryRow(ctx, `SELECT o.order_number, o.contractor_id, o.status, `+orderTotalExpr+` FROM orders o WHERE o.organization_id = $1 AND o.id = $2`, orgID, orderID).
 		Scan(&res.OrderNumber, &res.ContractorID, &res.Status, &res.TotalPrice)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -95,7 +102,7 @@ func (r *Repository) GetOrderPayments(ctx context.Context, orgID int64, orderID 
 		}
 		return nil, err
 	}
-	rows, err := r.db.Query(ctx, `SELECT id, order_id, amount, note, COALESCE(created_by, 0), created_at FROM order_payments WHERE organization_id = $1 AND order_id = $2 ORDER BY id`, orgID, orderID)
+	rows, err := tx.Query(ctx, `SELECT id, order_id, amount, note, COALESCE(created_by, 0), created_at FROM order_payments WHERE organization_id = $1 AND order_id = $2 ORDER BY id`, orgID, orderID)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +118,13 @@ func (r *Repository) GetOrderPayments(ctx context.Context, orgID int64, orderID 
 		paid += domain.Cents(p.Amount)
 	}
 	res.PaidAmount = domain.Rubles(paid)
-	return &res, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 // DeletePayment удаляет ошибочную оплату. Возвращает false, если её нет.

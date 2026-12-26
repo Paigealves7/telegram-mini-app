@@ -40,6 +40,8 @@ func writePDFError(w http.ResponseWriter, err error) {
 		http.Error(w, "заказ не найден", http.StatusNotFound)
 	case errors.Is(err, repository.ErrOrderCanceledPDF):
 		http.Error(w, repository.ErrOrderCanceledPDF.Error(), http.StatusConflict)
+	case errors.Is(err, service.ErrPDFOrderChanged):
+		http.Error(w, service.ErrPDFOrderChanged.Error(), http.StatusConflict)
 	case errors.Is(err, service.ErrPDFFonts):
 		http.Error(w, "на сервере не установлены шрифты для PDF", http.StatusServiceUnavailable)
 	default:

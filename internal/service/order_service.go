@@ -9,6 +9,7 @@ import (
 	"strings"
 	"telegram-mini-app/internal/domain"
 	"telegram-mini-app/internal/repository"
+	"time"
 )
 
 type OrderService struct {
@@ -37,8 +38,14 @@ func (s *OrderService) CreateOrder(ctx context.Context, orgID int64, order *doma
 	if linesErr != nil {
 		log.Printf("ORDER %d: не удалось загрузить позиции уведомления: %v", createdOrder.ID, linesErr)
 		msg.WriteString("Состав временно недоступен.")
+	} else if len(lines) == 0 {
+		msg.WriteString("Позиции ещё не добавлены.")
 	} else {
 		for _, line := range lines {
+			if line.Kind == "pole" {
+				fmt.Fprintf(&msg, "• %s — %s шт\n", html.EscapeString(itemTitle(line)), formatInt(line.Count))
+				continue
+			}
 			count := ""
 			if line.FirewoodKind == "" {
 				count = formatInt(line.Count) + " шт "
@@ -46,23 +53,31 @@ func (s *OrderService) CreateOrder(ctx context.Context, orgID int64, order *doma
 			fmt.Fprintf(&msg, "• %s — %s(%s м³)\n", html.EscapeString(itemTitle(line)), count, formatVolume(line.VolumeM3))
 		}
 	}
-	fmt.Fprintf(&msg, "\n<b>Сумма:</b> %s ₽", formatMoney(createdOrder.TotalPrice))
+	label := "Сумма"
+	if createdOrder.Readiness < 100 {
+		label = "Предварительная сумма"
+	}
+	fmt.Fprintf(&msg, "\n<b>%s:</b> %s ₽", label, formatMoney(createdOrder.TotalPrice))
 	s.botService.NotifyAsync(createdOrder.MasterID, msg.String())
 
 	return createdOrder, nil
 }
 
-func (s *OrderService) CompleteOrder(ctx context.Context, orgID, orderID, userID int64) error {
+func (s *OrderService) CompleteOrder(ctx context.Context, orgID, orderID, userID int64, expected time.Time) error {
 	// Вся работа (проверка статуса, продажа, смена статуса) выполняется одной транзакцией в репозитории.
-	order, err := s.repo.CompleteOrder(ctx, orgID, orderID, userID)
+	order, err := s.repo.CompleteOrder(ctx, orgID, orderID, userID, expected)
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrOrderNotFound),
+			errors.Is(err, repository.ErrOrderChanged),
 			errors.Is(err, repository.ErrOrderClosed),
 			errors.Is(err, repository.ErrOrderEmpty),
 			errors.Is(err, repository.ErrStockChanged),
 			errors.Is(err, repository.ErrInvalidAmount),
 			errors.Is(err, repository.ErrInsufficientStock),
+			errors.Is(err, repository.ErrInsufficientLogs),
+			errors.Is(err, repository.ErrLogNotFound),
+			errors.Is(err, repository.ErrInvalidPole),
 			errors.Is(err, repository.ErrBoardNotFound):
 			return err
 		default:

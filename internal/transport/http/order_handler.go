@@ -3,13 +3,16 @@ package http
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"telegram-mini-app/internal/domain"
 	"telegram-mini-app/internal/repository"
 	"telegram-mini-app/internal/service"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 type OrderHandler struct {
@@ -25,6 +28,8 @@ func NewOrderHandler(repo *repository.Repository, svc *service.OrderService, pdf
 }
 
 type CreateOrderRequest struct {
+	LogItems      []domain.LogTradeItem      `json:"log_items" validate:"max=100,dive"`
+	PoleItems     []domain.PoleTradeItem     `json:"pole_items" validate:"max=100,dive"`
 	FirewoodItems []domain.FirewoodOrderItem `json:"firewood_items" validate:"max=100,dive"`
 	ContractorID  int64                      `json:"contractor_id" validate:"required,gt=0"`
 	Notes         string                     `json:"notes" validate:"max=1000"`
@@ -50,7 +55,7 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !validPDFText(w, req.Notes) || !validateBoardItems(w, req.Items) {
+	if !validPDFText(w, req.Notes) || !validateBoardItems(w, req.Items) || !validateTimberItems(w, req.LogItems, req.PoleItems) {
 		return
 	}
 	for _, item := range req.FirewoodItems {
@@ -63,10 +68,6 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(req.Items)+len(req.FirewoodItems) == 0 {
-		http.Error(w, "добавьте позиции заказа", 400)
-		return
-	}
 	for _, p := range req.FirewoodItems {
 		if !validFirewoodVolume(p.VolumeM3) {
 			http.Error(w, "объём дров: от 0.001 до 100000, до трёх знаков после запятой", 400)
@@ -74,6 +75,7 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	order := &domain.Order{
+		LogItems: req.LogItems, PoleItems: req.PoleItems,
 		FirewoodItems: req.FirewoodItems,
 		MasterID:      user.UserID, // из JWT; мастер заказа = тот, кто его создал
 		ContractorID:  req.ContractorID,
@@ -92,13 +94,72 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.service.CreateOrder(r.Context(), orgID, order, items)
 	if err != nil {
-		respondError(w, r, "не удалось создать заказ", err)
+		tradeError(w, r, "не удалось создать заказ", err)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(result)
+}
+
+// PackOrder заменяет выбор партий одной строки. При item_id = 0 добавляет строку.
+func (h *OrderHandler) PackOrder(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := requireOrgID(w, r)
+	if !ok {
+		return
+	}
+	id, ok := parseOrderID(r)
+	if !ok {
+		http.Error(w, "неверный ID заказа", http.StatusBadRequest)
+		return
+	}
+	var input struct {
+		domain.OrderPacking
+		PackedCount *int `json:"packed_count"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		http.Error(w, "некорректный JSON", http.StatusBadRequest)
+		return
+	}
+	req := input.OrderPacking
+	if !validateOrderPacking(w, &req, input.PackedCount) {
+		return
+	}
+	order, err := h.repo.PackOrder(r.Context(), orgID, id, req)
+	switch {
+	case err == nil:
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(order)
+	case errors.Is(err, repository.ErrOrderNotFound):
+		http.Error(w, err.Error(), http.StatusNotFound)
+	case errors.Is(err, repository.ErrOrderClosed):
+		http.Error(w, err.Error(), http.StatusConflict)
+	default:
+		tradeError(w, r, "не удалось изменить комплектацию заказа", err)
+	}
+}
+
+func (h *OrderHandler) GetOrder(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := requireOrgID(w, r)
+	if !ok {
+		return
+	}
+	id, ok := parseOrderID(r)
+	if !ok {
+		http.Error(w, "неверный ID заказа", http.StatusBadRequest)
+		return
+	}
+	order, err := h.repo.GetOrderByID(r.Context(), orgID, id)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		http.Error(w, "заказ не найден", http.StatusNotFound)
+	case err != nil:
+		serverError(w, r, "не удалось получить заказ", err)
+	default:
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(order)
+	}
 }
 
 func (h *OrderHandler) GetOrders(w http.ResponseWriter, r *http.Request) {
@@ -153,15 +214,13 @@ func (h *OrderHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// НОВЫЙ МЕТОД: Завершение заказа
 func (h *OrderHandler) CompleteOrder(w http.ResponseWriter, r *http.Request) {
 	orgID, ok := requireOrgID(w, r)
 	if !ok {
 		return
 	}
-	orderIDStr := chi.URLParam(r, "id")
-	orderID, err := strconv.ParseInt(orderIDStr, 10, 64)
-	if err != nil {
+	orderID, ok := parseOrderID(r)
+	if !ok {
 		http.Error(w, "неверный ID заказа", http.StatusBadRequest)
 		return
 	}
@@ -172,19 +231,23 @@ func (h *OrderHandler) CompleteOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = h.service.CompleteOrder(r.Context(), orgID, orderID, claims.UserID)
+	var req struct {
+		ExpectedUpdatedAt time.Time `json:"expected_updated_at"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		http.Error(w, "Некорректная версия заказа", http.StatusBadRequest)
+		return
+	}
+	err := h.service.CompleteOrder(r.Context(), orgID, orderID, claims.UserID, req.ExpectedUpdatedAt)
 	if err != nil {
 		// Тексты ошибок сервиса уже понятны пользователю; код выбираем по типу.
 		status := http.StatusInternalServerError
 		switch {
 		case errors.Is(err, repository.ErrOrderNotFound):
 			status = http.StatusNotFound
-		case errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrStockChanged):
-			http.Error(w, err.Error()+". Пересчитайте заказ перед завершением.", http.StatusConflict)
-			return
-		case errors.Is(err, repository.ErrOrderClosed):
+		case errors.Is(err, repository.ErrOrderChanged), errors.Is(err, repository.ErrInsufficientStock), errors.Is(err, repository.ErrInsufficientLogs), errors.Is(err, repository.ErrLogNotFound), errors.Is(err, repository.ErrStockChanged), errors.Is(err, repository.ErrOrderClosed):
 			status = http.StatusConflict
-		case errors.Is(err, repository.ErrOrderEmpty), errors.Is(err, repository.ErrBoardNotFound), errors.Is(err, repository.ErrInvalidAmount):
+		case errors.Is(err, repository.ErrOrderEmpty), errors.Is(err, repository.ErrBoardNotFound), errors.Is(err, repository.ErrInvalidAmount), errors.Is(err, repository.ErrInvalidPole):
 			status = http.StatusBadRequest
 		}
 		http.Error(w, err.Error(), status)

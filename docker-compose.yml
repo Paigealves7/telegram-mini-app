@@ -37,8 +37,14 @@ services:
       - ./migrations/000019_board_snapshots.up.sql:/docker-entrypoint-initdb.d/19_board_snapshots.sql:ro
       - ./migrations/000020_board_types.up.sql:/docker-entrypoint-initdb.d/20_board_types.sql:ro
       - ./migrations/000021_board_catalog.up.sql:/docker-entrypoint-initdb.d/21_board_catalog.sql:ro
+      - ./migrations/000022_staff_accounts.up.sql:/docker-entrypoint-initdb.d/22_staff_accounts.sql:ro
+      - ./migrations/000023_order_packing.up.sql:/docker-entrypoint-initdb.d/23_order_packing.sql:ro
+      - ./migrations/000024_poles.up.sql:/docker-entrypoint-initdb.d/24_poles.sql:ro
       # Только для ручного отката, вне каталога автоматической инициализации.
       - ./migrations/000021_board_catalog.down.sql:/rollback/21_board_catalog.sql:ro
+      - ./migrations/000022_staff_accounts.down.sql:/rollback/22_staff_accounts.sql:ro
+      - ./migrations/000023_order_packing.down.sql:/rollback/23_order_packing.sql:ro
+      - ./migrations/000024_poles.down.sql:/rollback/24_poles.sql:ro
     healthcheck:
       # Временный сервер инициализации доступен только через Unix-сокет.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d telegram-mini-app_db"]
@@ -51,7 +57,7 @@ services:
         max-size: "10m" # без ограничения логи Docker со временем забивают диск
         max-file: "3"
 
-  # Миграции 16–21 обновляют существующий том и допускают повторный запуск после инициализации.
+  # Миграции 16–23 обновляют существующий том и допускают повторный запуск после инициализации.
   member-migration:
     image: postgres:15-alpine
     depends_on:
@@ -67,8 +73,14 @@ services:
       - ./migrations/000019_board_snapshots.up.sql:/snapshots.sql:ro
       - ./migrations/000020_board_types.up.sql:/board_types.sql:ro
       - ./migrations/000021_board_catalog.up.sql:/board_catalog.sql:ro
+      - ./migrations/000022_staff_accounts.up.sql:/staff_accounts.sql:ro
+      - ./migrations/000023_order_packing.up.sql:/order_packing.sql:ro
+      - ./migrations/000024_poles.up.sql:/poles.sql:ro
       - ./migrations/000021_board_catalog.down.sql:/rollback/21_board_catalog.sql:ro
-    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/member.sql", "-f", "/receipts.sql", "-f", "/sawing.sql", "-f", "/snapshots.sql", "-f", "/board_types.sql", "-f", "/board_catalog.sql"]
+      - ./migrations/000022_staff_accounts.down.sql:/rollback/22_staff_accounts.sql:ro
+      - ./migrations/000023_order_packing.down.sql:/rollback/23_order_packing.sql:ro
+      - ./migrations/000024_poles.down.sql:/rollback/24_poles.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "telegram-mini-app_db", "-v", "ON_ERROR_STOP=1", "-f", "/member.sql", "-f", "/receipts.sql", "-f", "/sawing.sql", "-f", "/snapshots.sql", "-f", "/board_types.sql", "-f", "/board_catalog.sql", "-f", "/staff_accounts.sql", "-f", "/order_packing.sql", "-f", "/poles.sql"]
 
   app:
     build:
